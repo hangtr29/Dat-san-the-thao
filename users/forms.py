@@ -30,6 +30,29 @@ class CustomerRegistrationForm(UserCreationForm):
         model = User
         fields = ('username', 'full_name', 'phone', 'email', 'role')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        input_cls = (
+            'w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-400 '
+            'text-slate-900 placeholder-slate-400 text-sm font-medium '
+            'focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 '
+            'focus:border-emerald-600 transition'
+        )
+        placeholders = {
+            'username': 'VD: nguyenvana (không dấu, không khoảng trắng)',
+            'full_name': 'Nguyễn Văn A',
+            'phone': '0901234567',
+            'email': 'email@example.com',
+            'password1': 'Nhập mật khẩu (tối thiểu 8 ký tự)',
+            'password2': 'Nhập lại mật khẩu để xác nhận',
+        }
+        for name, field in self.fields.items():
+            if name == 'role':
+                continue
+            field.widget.attrs['class'] = input_cls
+            if name in placeholders:
+                field.widget.attrs['placeholder'] = placeholders[name]
+
     def save(self, commit=True):
         user = super().save(commit=False)
         full_name = self.cleaned_data.get('full_name', '')

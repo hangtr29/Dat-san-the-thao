@@ -2207,7 +2207,7 @@ def owner_kyc(request):
                     "Hồ sơ xác thực KYC chủ sân mới chờ duyệt",
                     f"{request.user.get_full_name() or request.user.username} vừa gửi hồ sơ KYC. "
                     f"Vui lòng kiểm tra CCCD, giấy phép KD và thông tin ngân hàng.",
-                    "/admin/users/ownerprofile/?kyc_status__exact=KYC_PENDING",
+                    "/bookings/admin-panel/?tab=kyc",
                 )
 
             messages.success(request, "Đã gửi hồ sơ xác thực! Ban quản trị sẽ kiểm tra và phản hồi.")
@@ -2236,6 +2236,18 @@ def owner_kyc(request):
             return redirect('bookings:owner_kyc')
 
     plans = SubscriptionPlan.objects.filter(is_active=True)
+    if not plans.exists():
+        # Đảm bảo 3 gói duy trì mẫu luôn sẵn sàng (kể cả trên PostgreSQL/Neon)
+        for name, days, price, desc in [
+            ("Gói Khởi Nghiệp (1 Tháng)", 30, Decimal('199000'), "Phù hợp chủ sân mới trải nghiệm hệ thống."),
+            ("Gói Tiêu Chuẩn (3 Tháng)", 90, Decimal('499000'), "Tiết kiệm 20% chi phí vận hành."),
+            ("Gói Doanh Nghiệp (1 Năm)", 365, Decimal('1490000'), "Đầy đủ tính năng, ưu tiên hiển thị Top 1 tìm kiếm."),
+        ]:
+            SubscriptionPlan.objects.get_or_create(
+                name=name,
+                defaults={'duration_days': days, 'price': price, 'description': desc, 'is_active': True},
+            )
+        plans = SubscriptionPlan.objects.filter(is_active=True)
     my_orders = SubscriptionOrder.objects.filter(owner=request.user).order_by('-created_at')
 
     context = {

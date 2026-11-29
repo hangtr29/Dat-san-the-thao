@@ -1200,86 +1200,90 @@ def owner_dashboard(request):
     if facility_id:
         target_facilities = my_facilities.filter(id=facility_id)
 
-    # Đơn đặt lọc theo trạng thái
-    bookings_qs = Booking.objects.filter(
-        slots__court__facility__in=target_facilities
-    ).distinct().select_related('customer').prefetch_related('slots__court').order_by('-created_at')
-
-    if status_filter != 'ALL':
-        bookings_qs = bookings_qs.filter(status=status_filter)
-    if date_from:
-        bookings_qs = bookings_qs.filter(created_at__date__gte=date_from)
-    if date_to:
-        bookings_qs = bookings_qs.filter(created_at__date__lte=date_to)
-    if search_query:
-        bookings_qs = bookings_qs.filter(
-            Q(booking_code__icontains=search_query)
-            | Q(customer__phone__icontains=search_query)
-            | Q(customer__first_name__icontains=search_query)
-            | Q(customer__last_name__icontains=search_query)
-            | Q(customer__username__icontains=search_query)
-        )
-
-    # Đếm số lượng
-    pending_count = Booking.objects.filter(
-        slots__court__facility__in=target_facilities,
-        status=BookingStatus.WAITING_APPROVAL
-    ).distinct().count()
-
-    confirmed_count = Booking.objects.filter(
-        slots__court__facility__in=target_facilities,
-        status=BookingStatus.CONFIRMED
-    ).distinct().count()
-
+    target_ids = list(target_facilities.values_list('id', flat=True))
     today = timezone.localdate()
-    # 1. Doanh thu hôm nay
-    revenue_today = Booking.objects.filter(
-        slots__court__facility__in=target_facilities,
-        status=BookingStatus.CONFIRMED,
-        created_at__date=today
-    ).distinct().aggregate(total=Sum('total_amount'))['total'] or 0
-
-    # 2. Doanh thu tháng này
-    first_day_month = today.replace(day=1)
-    revenue_month = Booking.objects.filter(
-        slots__court__facility__in=target_facilities,
-        status=BookingStatus.CONFIRMED,
-        created_at__date__gte=first_day_month
-    ).distinct().aggregate(total=Sum('total_amount'))['total'] or 0
-
-    # 3. Tổng doanh thu tích lũy
-    revenue_total = Booking.objects.filter(
-        slots__court__facility__in=target_facilities,
-        status=BookingStatus.CONFIRMED
-    ).distinct().aggregate(total=Sum('total_amount'))['total'] or 0
-
-    # 4. Doanh thu trong khoảng đang lọc
-    revenue_filtered = bookings_qs.filter(status=BookingStatus.CONFIRMED).aggregate(total=Sum('total_amount'))['total'] or 0
-
-    # 5. Dữ liệu 7 ngày gần nhất vẽ biểu đồ Chart.js
-    daily_labels = []
-    daily_revenues = []
-    for i in range(6, -1, -1):
-        d = today - timedelta(days=i)
-        rev = Booking.objects.filter(
-            slots__court__facility__in=target_facilities,
-            status=BookingStatus.CONFIRMED,
-            created_at__date=d
-        ).distinct().aggregate(total=Sum('total_amount'))['total'] or 0
-        daily_labels.append(d.strftime('%d/%m'))
-        daily_revenues.append(int(rev))
-
     from facilities.models import FacilityReview
-
     active_tab = request.GET.get('tab', 'orders')
-    reviews_qs = FacilityReview.objects.filter(
-        facility__in=target_facilities
-    ).select_related('facility', 'booking').order_by('-created_at')
 
-    # Cụm sân đang được chọn để cấu hình
-    config_facility = target_facilities.first()
-    if facility_id:
-        config_facility = my_facilities.filter(id=facility_id).first() or config_facility
+    # Tối ưu tốc độ: Chủ sân mới đăng ký (chưa có cụm sân nào) -> bỏ qua toàn bộ 14 truy vấn DB
+    if not target_ids:
+        bookings_qs = Booking.objects.none()
+        pending_count = 0
+        confirmed_count = 0
+        revenue_today = 0
+        revenue_month = 0
+        revenue_total = 0
+        revenue_filtered = 0
+        daily_labels = [(today - timedelta(days=i)).strftime('%d/%m') for i in range(6, -1, -1)]
+        daily_revenues = [0] * 7
+        reviews_qs = FacilityReview.objects.none()
+        config_facility = None
+    else:
+        # Đơn đặt lọc theo trạng thái
+        bookings_qs = Booking.objects.filter(
+            slots__court__facility_id__in=target_ids
+        ).distinct().select_related('customer').prefetch_related('slots__court').order_by('-created_at')
+
+        if status_filter != 'ALL':
+            bookings_qs = bookings_qs.filter(status=status_filter)
+        if date_from:
+            bookings_qs = bookings_qs.filter(created_at__date__gte=date_from)
+        if date_to:
+            bookings_qs = bookings_qs.filter(created_at__date__lte=date_to)
+        if search_query:
+            bookings_qs = bookings_qs.filter(
+                Q(booking_code__icontains=search_query)
+                | Q(customer__phone__icontains=search_query)
+                | Q(customer__first_name__icontains=search_query)
+                | Q(customer__last_name__icontains=search_query)
+                | Q(customer__username__icontains=search_query)
+            )
+
+        # Đếm số lượng
+        pending_count = Booking.objects.filter(
+            slots__court__facility_id__in=target_ids,
+            status=BookingStatus.WAITING_APPROVAL
+        ).distinct().count()
+
+        confirmed_qs = Booking.objects.filter(
+            slots__court__facility_id__in=target_ids,
+            status=BookingStatus.CONFIRMED
+        ).distinct()
+        confirmed_count = confirmed_qs.count()
+
+        # 1-3 & 5. Tính doanh thu hôm nay, tháng này, tổng tích lũy và biểu đồ 7 ngày chỉ bằng 1 query gọn
+        first_day_month = today.replace(day=1)
+        seven_days_ago = today - timedelta(days=6)
+        revenue_today = 0
+        revenue_month = 0
+        revenue_total = 0
+        daily_map = {today - timedelta(days=i): 0 for i in range(6, -1, -1)}
+
+        for created_dt, amt in confirmed_qs.values_list('created_at', 'total_amount'):
+            val = int(amt or 0)
+            revenue_total += val
+            d_local = timezone.localtime(created_dt).date() if created_dt else None
+            if d_local == today:
+                revenue_today += val
+            if d_local and d_local >= first_day_month:
+                revenue_month += val
+            if d_local in daily_map:
+                daily_map[d_local] += val
+
+        # 4. Doanh thu trong khoảng đang lọc
+        revenue_filtered = bookings_qs.filter(status=BookingStatus.CONFIRMED).aggregate(total=Sum('total_amount'))['total'] or 0
+
+        daily_labels = [(today - timedelta(days=i)).strftime('%d/%m') for i in range(6, -1, -1)]
+        daily_revenues = [daily_map[today - timedelta(days=i)] for i in range(6, -1, -1)]
+
+        reviews_qs = FacilityReview.objects.filter(
+            facility_id__in=target_ids
+        ).select_related('facility', 'booking').order_by('-created_at')
+
+        # Cụm sân đang được chọn để cấu hình
+        config_facility = target_facilities.first()
+        if facility_id:
+            config_facility = my_facilities.filter(id=facility_id).first() or config_facility
 
     current_facility_id = facility_id or (str(config_facility.id) if config_facility else '')
 

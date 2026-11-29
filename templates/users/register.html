@@ -135,9 +135,9 @@
             {% endif %}
             {% endfor %}
 
-            <button type="submit"
-                class="w-full py-3.5 rounded-xl text-white font-black text-sm bg-gradient-to-r from-emerald-600 to-[#0b6b3a] hover:from-emerald-700 hover:to-[#064e2a] shadow-lg shadow-emerald-600/25 transition duration-150 active:scale-[0.98] flex items-center justify-center gap-2">
-                <i class="fa-solid fa-arrow-right text-xs"></i> Tạo Tài Khoản
+            <button type="submit" id="registerSubmitBtn"
+                class="w-full py-3.5 rounded-xl text-white font-black text-sm bg-gradient-to-r from-emerald-600 to-[#0b6b3a] hover:from-emerald-700 hover:to-[#064e2a] shadow-lg shadow-emerald-600/25 transition duration-150 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-arrow-right text-xs"></i> <span>Tạo Tài Khoản</span>
             </button>
         </form>
 
@@ -197,6 +197,17 @@
         if (ownerRadio) ownerRadio.addEventListener('change', sync);
         if (customerRadio) customerRadio.addEventListener('change', sync);
         sync();
+
+        // Chống bấm đúp và hiển thị trạng thái xử lý ngay khi bấm Tạo Tài Khoản
+        const regForm = document.getElementById('registerForm');
+        const submitBtn = document.getElementById('registerSubmitBtn');
+        if (regForm && submitBtn) {
+            regForm.addEventListener('submit', function () {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-75', 'cursor-wait');
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> <span>Đang tạo tài khoản...</span>';
+            });
+        }
     })();
 </script>
 {% endblock %}

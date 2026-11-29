@@ -132,10 +132,10 @@ if is_serverless:
     SESSION_SAVE_EVERY_REQUEST = True
 
 DATABASE_URL = (
-    os.environ.get('DATABASE_URL_UNPOOLED')
-    or os.environ.get('POSTGRES_URL_NON_POOLING')
-    or os.environ.get('DATABASE_URL')
+    os.environ.get('DATABASE_URL')
     or os.environ.get('POSTGRES_URL')
+    or os.environ.get('DATABASE_URL_UNPOOLED')
+    or os.environ.get('POSTGRES_URL_NON_POOLING')
     or ''
 ).strip()
 
@@ -145,7 +145,7 @@ if DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=0,
+            conn_max_age=60,
             ssl_require=True,
         )
     }

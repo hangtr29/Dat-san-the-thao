@@ -53,6 +53,24 @@ class CustomerRegistrationForm(UserCreationForm):
             if name in placeholders:
                 field.widget.attrs['placeholder'] = placeholders[name]
 
+        # Tối giản hướng dẫn & tự động cắt khoảng trắng thừa ở Tên đăng nhập
+        if 'username' in self.fields:
+            self.fields['username'].strip = True
+            self.fields['username'].help_text = "Viết liền không dấu cách, tối thiểu 3 ký tự (VD: tienit123)"
+            self.fields['username'].error_messages['invalid'] = (
+                "Tên đăng nhập chỉ gồm chữ, số hoặc @ . + - _ và không chứa dấu cách."
+            )
+
+    def clean_username(self):
+        username = (self.cleaned_data.get('username') or '').strip()
+        if len(username) < 3:
+            raise forms.ValidationError("Tên đăng nhập cần tối thiểu 3 ký tự.")
+        if ' ' in username:
+            raise forms.ValidationError("Tên đăng nhập không được chứa dấu cách.")
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Tên đăng nhập này đã được sử dụng, vui lòng chọn tên khác.")
+        return username
+
     def save(self, commit=True):
         user = super().save(commit=False)
         full_name = self.cleaned_data.get('full_name', '')

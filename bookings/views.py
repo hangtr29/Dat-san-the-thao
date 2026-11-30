@@ -1383,12 +1383,72 @@ def owner_dashboard(request):
     except Exception:
         page_obj = paginator.page(1)
 
+    # Chuẩn bị dữ liệu xem trước vé cho 15 đơn trên trang hiện tại (mở modal ngay trong Dashboard, không rời trang)
+    def _fmt_vnd(val):
+        return f"{int(val or 0):,} đ".replace(',', '.')
+
+    booking_tickets_map = {}
+    for b in page_obj.object_list:
+        slots_data = []
+        fac_name = ''
+        fac_address = ''
+        for s in b.slots.select_related('court__facility', 'court__category').all().order_by('date', 'start_time'):
+            if not fac_name and s.court and s.court.facility:
+                fac_name = s.court.facility.name
+                fac_address = s.court.facility.address or ''
+            slots_data.append({
+                'court_name': s.court.court_name if s.court else 'Sân',
+                'category_name': s.court.category.name if (s.court and s.court.category) else '',
+                'date_str': s.date.strftime('%d/%m/%Y') if s.date else '',
+                'time_range': f"{s.start_time.strftime('%H:%M')} - {s.end_time.strftime('%H:%M')}",
+                'price_str': _fmt_vnd(s.price),
+            })
+
+        addons_data = []
+        for a in b.addons.select_related('service').all():
+            addons_data.append({
+                'name': a.service_name or (a.service.name if a.service else 'Dịch vụ'),
+                'qty': a.quantity,
+                'subtotal_str': _fmt_vnd(a.subtotal),
+            })
+
+        proof_url = ''
+        if b.payment_proof:
+            try:
+                proof_url = b.payment_proof.url
+            except Exception:
+                proof_url = ''
+
+        booking_tickets_map[b.booking_code] = {
+            'code': b.booking_code,
+            'status': b.status,
+            'status_display': b.get_status_display(),
+            'created_at': timezone.localtime(b.created_at).strftime('%d/%m/%Y %H:%M') if b.created_at else '',
+            'customer_name': b.display_customer_name,
+            'customer_phone': b.display_customer_phone,
+            'customer_note': b.customer_note or '',
+            'facility_name': fac_name or (config_facility.name if config_facility else 'Cụm sân SportBook'),
+            'facility_address': fac_address,
+            'slots': slots_data,
+            'addons': addons_data,
+            'court_amount_str': _fmt_vnd(b.court_amount),
+            'addon_amount_str': _fmt_vnd(b.addon_amount),
+            'discount_amount': int(b.discount_amount or 0),
+            'discount_amount_str': _fmt_vnd(b.discount_amount),
+            'coupon_code': b.coupon_code or '',
+            'total_amount_str': _fmt_vnd(b.total_amount),
+            'proof_url': proof_url,
+            'reject_reason': b.reject_reason or '',
+            'print_url': f"/bookings/print/{b.booking_code}/",
+        }
+
     context = {
         'my_facilities': my_facilities,
         'selected_facility_id': current_facility_id,
         'config_facility': config_facility,
         'active_tab': active_tab,
         'bookings': page_obj.object_list,
+        'booking_tickets_map': booking_tickets_map,
         'page_obj': page_obj,
         'paginator': paginator,
         'search_query': search_query,

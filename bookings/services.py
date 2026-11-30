@@ -143,19 +143,23 @@ class BookingEngineService:
                     f"({facility_names}). Vui lòng chỉ chọn khung giờ của một cụm sân."
                 ), None
 
-            # 3.1 Chốt chặn cuối cùng: cụm sân phải được Ban quản trị DUYỆT và đang hoạt động
-            # -> ngăn chặn việc đặt lịch vào cụm sân còn chờ duyệt / bị tạm ngưng
-            not_published = Facility.objects.filter(
-                id__in=facility_ids
-            ).exclude(
-                status=FacilityStatus.ACTIVE,
-                active_status=True,
-                is_verified=True,
-            ).values_list('name', flat=True)
+            # 3.1 Chốt chặn cuối cùng: cụm sân phải được Ban quản trị DUYỆT, đang hoạt động
+            # VÀ chủ sân phải có gói duy trì còn hạn (đồng bộ bộ lọc trang chủ).
+            published_ids = set(
+                Facility.objects.published().filter(
+                    id__in=facility_ids
+                ).values_list('id', flat=True)
+            )
+            not_published = [
+                name for fid, name in Facility.objects.filter(
+                    id__in=facility_ids
+                ).values_list('id', 'name')
+                if fid not in published_ids
+            ]
             if not_published:
                 return False, (
                     f"Cụm sân '{', '.join(not_published)}' hiện không nhận đặt lịch "
-                    "(chờ duyệt hoặc đã tạm ngưng). Vui lòng chọn cụm sân khác."
+                    "(chưa được duyệt, tạm ngưng hoặc hết hạn gói duy trì). Vui lòng chọn cụm sân khác."
                 ), None
 
             # Tính tổng tiền

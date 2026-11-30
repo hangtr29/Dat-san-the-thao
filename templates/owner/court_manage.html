@@ -75,6 +75,8 @@
                 {% if edit_court %}
                 <input type="hidden" name="court_id" value="{{ edit_court.id }}">
                 {% endif %}
+                <input type="hidden" name="pricing_slots" id="pricingSlotsInput" value="">
+                <input type="hidden" name="day_slots" id="daySlotsInput" value="">
 
                 <!-- Tên sân -->
                 <div>
@@ -117,37 +119,53 @@
                     </div>
                 </div>
 
-                <!-- CẤU HÌNH ĐỊNH GIÁ (GIỜ THƯỜNG & CAO ĐIỂM) -->
+                <!-- CẤU HÌNH ĐỊNH GIÁ THEO KHUNG GIỜ -->
                 <div class="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200/80 space-y-3">
-                    <span class="text-xs font-black text-emerald-900 block flex items-center gap-1.5">
-                        <i class="fa-solid fa-tags text-emerald-700"></i> Cấu Hình Biểu Giá / Giờ (VNĐ)
-                    </span>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Giờ Thường (Off-peak)</label>
-                            <div class="relative">
-                                <input type="number" name="off_peak_price" value="120000" step="10000" required
-                                    class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                                <span class="absolute right-2.5 top-2 text-[10px] text-slate-400 font-bold">đ/h</span>
-                            </div>
-                            <span class="text-[10px] text-slate-400 block mt-0.5">{{ facility.open_time|time:"H:i" }} - 17:00</span>
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Giờ Cao Điểm (Peak)</label>
-                            <div class="relative">
-                                <input type="number" name="peak_price" value="180000" step="10000" required
-                                    class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-[#c2410c] focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                                <span class="absolute right-2.5 top-2 text-[10px] text-slate-400 font-bold">đ/h</span>
-                            </div>
-                            <span class="text-[10px] text-slate-400 block mt-0.5">17:00 - {{ facility.close_time|time:"H:i" }}</span>
-                        </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-tags text-emerald-700"></i> Cấu Hình Biểu Giá Theo Khung Giờ (VNĐ)
+                        </span>
+                        <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200">
+                            {{ facility.open_time|time:"H:i" }} - {{ facility.close_time|time:"H:i" }}
+                        </span>
                     </div>
+
+                    <!-- Danh sách khung giờ đã thiết lập -->
+                    <div id="pricingSlotList" class="space-y-2"></div>
+
+                    <!-- Bảng chọn khung giờ trong ngày -->
+                    <div class="p-3 bg-white/80 rounded-xl border border-emerald-200/60 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-black text-slate-700 uppercase tracking-wider">Chọn khung giờ áp dụng</span>
+                            <label class="flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" id="pricingAllDays" class="w-3.5 h-3.5 accent-emerald-600 rounded">
+                                <span class="text-[11px] font-bold text-slate-600">Tất cả khung giờ</span>
+                            </label>
+                        </div>
+                        <div id="daySlotPicker" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <input type="number" id="pricingPriceInput" placeholder="Đơn giá / giờ" step="10000" min="0"
+                                class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <button type="button" id="pricingAddSlotBtn"
+                                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] uppercase tracking-wide transition whitespace-nowrap">
+                                Áp dụng giá
+                            </button>
+                        </div>
+                        <p class="text-[10px] text-slate-400">
+                            Chọn 1 hoặc nhiều khung giờ rồi nhập đơn giá, sau đó bấm <strong>Áp dụng giá</strong>.
+                        </p>
+                    </div>
+
+                    <!-- Nút thêm khung giờ mới -->
+                    <button type="button" id="pricingAddCustomBtn"
+                        class="w-full px-3 py-2 rounded-xl border-2 border-dashed border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-black text-[10px] uppercase tracking-wider transition">
+                        <i class="fa-solid fa-plus mr-1"></i> Thêm khung giờ tuỳ chọn
+                    </button>
 
                     <div class="p-2.5 bg-white/80 rounded-xl border border-emerald-200/60 text-[11px] text-emerald-800 font-medium leading-relaxed">
                         <i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1"></i>
                         Hệ thống sẽ <strong>tự động phát sinh ma trận slot giờ 60 phút</strong> cho 8 ngày liên tiếp theo biểu giá này.
+                        Giá cập nhật sẽ hiển thị ngay trên trang tìm kiếm cụm sân.
                     </div>
                 </div>
 
@@ -310,6 +328,177 @@
 {% endblock %}
 
 {% block extra_js %}
+<script>
+/* ============================================================
+   BIỂU GIÁ THEO KHUNG GIỜ
+   - Chọn khung giờ (có nút "Tất cả khung giờ") rồi nhập đơn giá
+   - Nút "+" thêm khung giờ tuỳ chọn ngoài khung mặc định
+   - Gửi lên server dạng JSON: pricing_slots + day_slots
+   ============================================================ */
+(function () {
+    const OPEN_TIME = '{{ facility.open_time|time:"H:i" }}';
+    const CLOSE_TIME = '{{ facility.close_time|time:"H:i" }}';
+
+    const slotList = document.getElementById('pricingSlotList');
+    const picker = document.getElementById('daySlotPicker');
+    const slotsInput = document.getElementById('pricingSlotsInput');
+    const daySlotsInput = document.getElementById('daySlotsInput');
+    const priceInput = document.getElementById('pricingPriceInput');
+    const allDaysChk = document.getElementById('pricingAllDays');
+    const addBtn = document.getElementById('pricingAddSlotBtn');
+    const addCustomBtn = document.getElementById('pricingAddCustomBtn');
+    if (!slotList || !picker) return;
+
+    /* Danh sách khung giờ mặc định chia theo giờ mở/đóng cửa */
+    const DAY_SLOTS = [];
+    function buildDaySlots() {
+        DAY_SLOTS.length = 0;
+        const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+        const fmt = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+        let start = toMin(OPEN_TIME);
+        const end = toMin(CLOSE_TIME);
+        const step = 60; // chia mỗi khung 1 tiếng
+        while (start + step <= end) {
+            DAY_SLOTS.push({ start: fmt(start), end: fmt(start + step) });
+            start += step;
+        }
+        if (!DAY_SLOTS.length) {
+            DAY_SLOTS.push({ start: OPEN_TIME, end: CLOSE_TIME });
+        }
+    }
+
+    /* Danh sách khung giờ đang áp dụng: {start, end, price, all_days, days:[..]} */
+    let SLOTS = [];
+
+    function renderPicker() {
+        picker.innerHTML = DAY_SLOTS.map((s, i) => `
+            <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-emerald-400 cursor-pointer transition">
+                <input type="checkbox" class="daySlotChk accent-emerald-600" value="${i}">
+                <span class="text-[11px] font-bold text-slate-700">${s.start} - ${s.end}</span>
+            </label>`).join('');
+        picker.querySelectorAll('.daySlotChk').forEach(chk => {
+            chk.addEventListener('change', syncHidden);
+        });
+    }
+
+    function selectedDayIndexes() {
+        return Array.from(picker.querySelectorAll('.daySlotChk:checked')).map(c => Number(c.value));
+    }
+
+    function renderSlots() {
+        if (!SLOTS.length) {
+            slotList.innerHTML = '<p class="text-[11px] text-slate-500 font-bold text-center py-3 bg-white/70 rounded-xl border border-dashed border-emerald-200">'
+                + 'Chưa có khung giờ nào. Hãy chọn khung giờ và nhập đơn giá bên dưới.</p>';
+        } else {
+            slotList.innerHTML = SLOTS.map((s, i) => {
+                const days = s.all_days
+                    ? 'Tất cả các ngày'
+                    : s.days.map(d => ['T2','T3','T4','T5','T6','T7','CN'][d]).join(', ');
+                return `<div class="flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-emerald-200">
+                    <span class="text-[11px] font-black text-emerald-800">${s.start} - ${s.end}</span>
+                    <span class="text-[11px] font-extrabold text-slate-800">${Number(s.price).toLocaleString('vi-VN')} đ/h</span>
+                    <span class="text-[10px] text-slate-400 font-bold flex-1 truncate">${days}</span>
+                    <button type="button" class="slotRemoveBtn px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-[10px] font-black transition" data-idx="${i}">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>`;
+            }).join('');
+            slotList.querySelectorAll('.slotRemoveBtn').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    SLOTS.splice(Number(this.dataset.idx), 1);
+                    renderSlots();
+                    syncHidden();
+                });
+            });
+        }
+        syncHidden();
+    }
+
+    function syncHidden() {
+        slotsInput.value = JSON.stringify(SLOTS.map(s => ({
+            start: s.start, end: s.end, price: String(s.price),
+            all_days: !!s.all_days, days: s.days,
+        })));
+        daySlotsInput.value = JSON.stringify(DAY_SLOTS);
+    }
+
+    function applyPrice() {
+        const price = parseInt(String(priceInput.value || '').replace(/\D/g, ''), 10);
+        if (!price || price <= 0) {
+            alert('Vui lòng nhập đơn giá / giờ cho khung giờ đã chọn.');
+            return;
+        }
+        const allDays = allDaysChk.checked;
+        const picked = selectedDayIndexes();
+
+        if (!allDays && !picked.length) {
+            alert('Vui lòng chọn ít nhất một khung giờ, hoặc tick vào "Tất cả khung giờ".');
+            return;
+        }
+
+        // Gom các khung giờ đã chọn thành 1 khung liền (liên tục) để áp giá chung
+        if (allDays) {
+            const first = DAY_SLOTS[0];
+            const last = DAY_SLOTS[DAY_SLOTS.length - 1];
+            upsertSlot(first.start, last.end, price, true, []);
+        } else {
+            // Các khung liền nhau gộp lại, các khung rời nhau tách riêng
+            const groups = [];
+            let cur = [picked[0]];
+            for (let i = 1; i < picked.length; i++) {
+                if (picked[i] === picked[i - 1] + 1) { cur.push(picked[i]); }
+                else { groups.push(cur); cur = [picked[i]]; }
+            }
+            groups.push(cur);
+            groups.forEach(g => {
+                const first = DAY_SLOTS[g[0]];
+                const last = DAY_SLOTS[g[g.length - 1]];
+                upsertSlot(first.start, last.end, price, false, g.map(d => (d + 1) % 7));
+            });
+        }
+
+        priceInput.value = '';
+        renderSlots();
+    }
+
+    function upsertSlot(start, end, price, allDays, days) {
+        const exist = SLOTS.findIndex(s => s.start === start && s.end === end);
+        const item = { start, end, price, all_days: allDays, days: days };
+        if (exist >= 0) SLOTS[exist] = item;
+        else SLOTS.push(item);
+        SLOTS.sort((a, b) => a.start.localeCompare(b.start));
+    }
+
+    /* Nút "+" : thêm khung giờ tuỳ chọn (ngoài khung mặc định) */
+    let customCount = 0;
+    addCustomBtn.addEventListener('click', function () {
+        const s = prompt('Giờ bắt đầu (HH:MM):', '12:00');
+        if (!s) return;
+        const e = prompt('Giờ kết thúc (HH:MM):', '14:00');
+        if (!e) return;
+        const price = parseInt(prompt('Đơn giá / giờ (VNĐ):', '150000') || '0', 10);
+        if (!price || price <= 0) { alert('Đơn giá không hợp lệ.'); return; }
+        upsertSlot(s.trim(), e.trim(), price, allDaysChk.checked, []);
+        customCount++;
+        renderSlots();
+    });
+
+    if (addBtn) addBtn.addEventListener('click', applyPrice);
+    if (allDaysChk) allDaysChk.addEventListener('change', syncHidden);
+
+    buildDaySlots();
+    renderPicker();
+
+    /* Nạp lại các khung giá đã lưu của sân đang sửa (nếu có) */
+    const saved = {{ pricing_slots_json|safe }};
+    if (saved && saved.length) {
+        SLOTS = saved;
+        renderSlots();
+    } else {
+        renderSlots();
+    }
+})();
+</script>
 <script>
 (function () {
     const dataEl = document.getElementById('court-matrix-preview-data');

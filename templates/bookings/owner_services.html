@@ -42,6 +42,30 @@
 
         <!-- Danh sách dịch vụ -->
         <div class="lg:col-span-7 space-y-4">
+
+            <!-- Xem trước: khách hàng sẽ thấy dịch vụ nào -->
+            <div class="bg-[#04331b] rounded-2xl border border-emerald-800/40 p-4 shadow-sm space-y-2">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-eye text-emerald-300 text-xs"></i>
+                    <span class="text-xs font-black text-white uppercase tracking-wider">Khách hàng sẽ thấy tại cụm sân này</span>
+                </div>
+                {% for svc in services %}
+                {% if svc.is_active %}
+                <div class="flex items-center justify-between gap-3 px-3 py-2 bg-emerald-900/40 border border-emerald-700/40 rounded-xl">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-emerald-50 truncate">{{ svc.name }}</div>
+                        <div class="text-[10px] text-emerald-300/80">{{ svc.get_category_display }} · {{ svc.get_unit_label }}</div>
+                    </div>
+                    <span class="text-xs font-black text-emerald-300 whitespace-nowrap">{{ svc.unit_price|floatformat:0 }} đ</span>
+                </div>
+                {% endif %}
+                {% empty %}
+                <p class="text-[11px] text-emerald-200/70">Chưa có dịch vụ nào. Thêm dịch vụ bên cạnh để khách hàng chọn khi đặt sân.</p>
+                {% endfor %}
+                <p class="text-[10px] text-emerald-300/60 pt-1">
+                    Chỉ dịch vụ <strong>đang cung cấp</strong> mới hiển thị cho khách khi đặt sân tại cụm sân này.
+                </p>
+            </div>
             <!-- Thuê dụng cụ -->
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 <div class="px-5 py-3.5 bg-emerald-50 border-b border-slate-200 flex items-center gap-2">
@@ -150,16 +174,16 @@
                 </div>
             </div>
 
-            <!-- Khác -->
+            <!-- Đồ ăn -->
             {% if services %}
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 <div class="px-5 py-3.5 bg-amber-50 border-b border-slate-200 flex items-center gap-2">
                     <i class="fa-solid fa-utensils text-amber-600"></i>
-                    <h2 class="text-sm font-black text-[#04331b]">Dịch vụ khác</h2>
+                    <h2 class="text-sm font-black text-[#04331b]">Đồ ăn</h2>
                 </div>
                 <div class="divide-y divide-slate-100">
                     {% for svc in services %}
-                    {% if svc.category == 'FOOD' or svc.category == 'OTHER' %}
+                    {% if svc.category == 'FOOD' %}
                     <div class="px-5 py-3.5 flex items-center justify-between gap-3 {% if not svc.is_active %}opacity-50{% endif %}">
                         <div class="min-w-0">
                             <div class="text-sm font-bold text-slate-800">{{ svc.name }}</div>

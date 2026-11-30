@@ -52,9 +52,28 @@ def admin_platform_hub(request):
                     f"Cụm sân '{fac.name}' đã được duyệt",
                     "Cụm sân của bạn đã được Ban quản trị phê duyệt và cấp tích xanh xác thực. "
                     "Cụm sân hiện đã hiển thị công khai cho khách hàng đặt sân.",
-                    "/facilities/owner/register/",
+                    "/facilities/owner/facility/register/",
                 )
             messages.success(request, f"Đã duyệt & cấp Tích Xanh cho cụm sân '{fac.name}'.")
+
+        elif action == 'reject_facility' and target_id:
+            from bookings.services_extras import NotificationService
+            fac = get_object_or_404(Facility, id=target_id)
+            reason = request.POST.get('reason', '').strip() or 'Hồ sơ cụm sân chưa đáp ứng quy định của nền tảng.'
+            fac.status = FacilityStatus.REJECTED
+            fac.is_verified = False
+            fac.active_status = False
+            fac.rejection_reason = reason
+            fac.save(update_fields=['status', 'is_verified', 'active_status', 'rejection_reason'])
+            if fac.owner:
+                NotificationService.notify(
+                    fac.owner, 'SYSTEM',
+                    f"Cụm sân '{fac.name}' đã bị dừng",
+                    f"Ban quản trị đã dừng cụm sân của bạn. Lý do: {reason} "
+                    "Vui lòng cập nhật lại thông tin và gửi lại để được xét duyệt.",
+                    "/facilities/owner/facility/register/",
+                )
+            messages.warning(request, f"Đã dừng cụm sân '{fac.name}' và gửi thông báo cho chủ sân.")
 
         elif action == 'suspend_facility' and target_id:
             from bookings.services_extras import NotificationService
@@ -67,7 +86,7 @@ def admin_platform_hub(request):
                     fac.owner, 'SYSTEM',
                     f"Cụm sân '{fac.name}' đã bị tạm ngưng",
                     "Ban quản trị đã tạm ngưng hiển thị cụm sân của bạn. Vui lòng liên hệ hỗ trợ để kiểm tra lại hồ sơ.",
-                    "/facilities/owner/register/",
+                    "/facilities/owner/facility/register/",
                 )
             messages.warning(request, f"Đã tạm ngưng hoạt động cụm sân '{fac.name}'.")
 
@@ -188,6 +207,22 @@ def admin_platform_hub(request):
         .order_by('-created_at', 'name')
     )
     all_facilities = list(all_facilities_qs)
+
+    # Tìm kiếm nhanh: tên sân / địa chỉ / chủ sân / username / trạng thái
+    search_query = (request.GET.get('q') or '').strip()
+    facilities_qs = all_facilities_qs
+    if search_query:
+        from django.db.models import Q
+        facilities_qs = all_facilities_qs.filter(
+            Q(name__icontains=search_query)
+            | Q(address__icontains=search_query)
+            | Q(owner__username__icontains=search_query)
+            | Q(owner__first_name__icontains=search_query)
+            | Q(owner__last_name__icontains=search_query)
+            | Q(status__icontains=search_query)
+        ).distinct()
+    filtered_facilities = list(facilities_qs)
+
     all_kycs = OwnerProfile.objects.select_related('user').order_by('-updated_at')
     all_subs = SubscriptionOrder.objects.select_related('owner', 'plan').order_by('-created_at')
     all_coupons = Coupon.objects.all().order_by('-is_active', 'code')
@@ -304,8 +339,9 @@ def admin_platform_hub(request):
     context = {
         'active_menu': f'admin_{tab}',
         'admin_tab': tab,
-        'my_facilities': all_facilities,
-        'facilities_list': all_facilities,
+        'my_facilities': filtered_facilities,
+        'facilities_list': filtered_facilities,
+        'search_query': search_query,
         'facility_details_map': facility_details_map,
         'kyc_list': all_kycs,
         'sub_orders': all_subs,

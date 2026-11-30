@@ -105,6 +105,12 @@
                                 class="px-1.5 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">Manager</span>
                         </div>
                         <span class="text-[11px] text-slate-400 font-semibold block">Kênh Quản Trị Chủ Sân</span>
+                        <span class="text-[11px] text-emerald-300 font-black block truncate max-w-[190px]" title="{{ user.username }}">
+                            <i class="fa-solid fa-user-circle text-emerald-400 mr-1"></i>@{{ user.username }}
+                            {% if my_facilities %}
+                            <span class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] border border-emerald-500/30" title="Số cụm sân đang quản lý">{{ my_facilities|length }} sân</span>
+                            {% endif %}
+                        </span>
                     </div>
                     {% endif %}
                 </a>
@@ -117,7 +123,7 @@
             <div class="p-4 border-b border-slate-800/80 bg-slate-900/40">
                 <label
                     class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center justify-between">
-                    <span>Cụm Sân Hoạt Động</span>
+                    <span>Cụm Sân Của Bạn</span>
                     <span class="text-emerald-400 font-bold">● Đang mở</span>
                 </label>
 
@@ -126,7 +132,7 @@
                     {% if active_tab %}<input type="hidden" name="tab" value="{{ active_tab }}">{% endif %}
 
                     <div class="relative">
-                        <select name="facility_id" onchange="this.form.submit()"
+                        <select id="facilitySwitcher" name="facility_id"
                             class="w-full bg-slate-800/90 text-white font-bold text-xs rounded-xl px-3 py-2.5 pr-8 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent cursor-pointer appearance-none">
                             {% for f in my_facilities %}
                             <option value="{{ f.id }}" {% if selected_facility_id == f.id|stringformat:"s" or config_facility.id == f.id %}selected{% endif %}>{{ f.name }}</option>
@@ -228,14 +234,22 @@
                 <div>
                     <span class="px-3 text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">Cấu Hình & Dịch Vụ</span>
                     <div class="space-y-1">
-                        <!-- 2.0 ĐĂNG KÝ CỤM SÂN MỚI (chờ Ban quản trị duyệt) -->
+                        <!-- 2.0 ĐĂNG KÝ CỤM SÂN MỚI -->
                         <a href="{% url 'facilities:owner_facility_register' %}"
                             class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if active_menu == 'facility_register' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
                             <div class="flex items-center gap-3">
                                 <i class="fa-solid fa-building-circle-check w-4 text-center {% if active_menu == 'facility_register' %}text-white{% else %}text-teal-400{% endif %}"></i>
                                 <span>Đăng Ký Cụm Sân Mới</span>
                             </div>
-                            <i class="fa-solid fa-plus text-[10px] text-slate-400"></i>
+                        </a>
+
+                        <!-- 2.0b HỒ SƠ CỤM SÂN (danh sách & trạng thái duyệt) -->
+                        <a href="{% url 'facilities:owner_facility_profile' %}"
+                            class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if active_menu == 'facility_profile_list' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                            <div class="flex items-center gap-3">
+                                <i class="fa-solid fa-folder-open w-4 text-center {% if active_menu == 'facility_profile_list' %}text-white{% else %}text-cyan-400{% endif %}"></i>
+                                <span>Hồ Sơ Cụm Sân</span>
+                            </div>
                         </a>
 
                         <!-- 2.1 Sân thi đấu & Biểu giá -->
@@ -245,31 +259,18 @@
                                 <i class="fa-solid fa-layer-group w-4 text-center {% if active_menu == 'courts' %}text-white{% else %}text-blue-400{% endif %}"></i>
                                 <span>Sân Thi Đấu & Biểu Giá</span>
                             </div>
-                            <i class="fa-solid fa-plus text-[10px] text-slate-400"></i>
                         </a>
 
-                        <!-- 2.2 Thông tin cơ sở & VietQR -->
-                        <a href="{% url 'bookings:owner_dashboard' %}?tab=settings{% if selected_facility_id %}&facility_id={{ selected_facility_id }}{% endif %}"
-                            class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if active_menu == 'settings' or active_tab == 'settings' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-qrcode w-4 text-center {% if active_menu == 'settings' or active_tab == 'settings' %}text-white{% else %}text-emerald-400{% endif %}"></i>
-                                <span>Thông Tin Cơ Sở & VietQR</span>
-                            </div>
-                        </a>
-
-                        <!-- 2.3 Định vị & Xác thực cơ sở -->
+                        <!-- 2.2 CHỈNH SỬA THÔNG TIN CƠ SỞ (gộp VietQR + Định vị & Xác thực) -->
                         <a href="{% if selected_facility_id %}{% url 'facilities:owner_facility_manage_detail' selected_facility_id %}{% elif config_facility %}{% url 'facilities:owner_facility_manage_detail' config_facility.id %}{% else %}{% url 'facilities:owner_facility_manage' %}{% endif %}"
                             class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if active_menu == 'facility_profile' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
                             <div class="flex items-center gap-3">
                                 <i class="fa-solid fa-map-location-dot w-4 text-center {% if active_menu == 'facility_profile' %}text-white{% else %}text-purple-400{% endif %}"></i>
-                                <span>Định Vị & Xác Thực Cơ Sở</span>
+                                <span>Chỉnh Sửa Thông Tin Cơ Sở</span>
                             </div>
-                            {% if user.is_kyc_verified %}
-                            <span class="text-[10px] text-sky-400 font-bold">✓ Tích Xanh</span>
-                            {% else %}
-                            <span class="text-[10px] text-amber-400 font-bold">Chờ KYC</span>
-                            {% endif %}
                         </a>
+
+                        <!-- 2.3 Hồ Sơ Xác Thực & Gói Dịch Vụ (dùng chung menu KYC) -->
 
                         <!-- 2.4 Giá dịch vụ thuê vợt & thức uống -->
                         <a href="{% url 'bookings:owner_services' %}"
@@ -289,46 +290,38 @@
                             </div>
                         </a>
 
-                        <!-- 2.6 Hồ sơ xác thực & gói duy trì -->
-                        <a href="{% url 'bookings:owner_kyc' %}"
-                            class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if active_menu == 'kyc' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                        <!-- 2.6 Hồ sơ xác thực danh tính (KYC) -->
+                        <a href="{% url 'bookings:owner_kyc' %}?view=kyc"
+                            class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if active_menu == 'kyc' or request.GET.view == 'kyc' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
                             <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-id-badge w-4 text-center {% if active_menu == 'kyc' %}text-white{% else %}text-sky-400{% endif %}"></i>
-                                <span>Xác Thực & Gói Duy Trì</span>
+                                <i class="fa-solid fa-id-badge w-4 text-center {% if active_menu == 'kyc' or request.GET.view == 'kyc' %}text-white{% else %}text-sky-400{% endif %}"></i>
+                                <span>Hồ Sơ Xác Thực</span>
                             </div>
+                            {% if user.is_kyc_verified %}
+                            <span class="text-[10px] font-bold text-sky-400">Tích Xanh</span>
+                            {% endif %}
+                        </a>
+
+                        <!-- 2.7 Gói dịch vụ duy trì -->
+                        <a href="{% url 'bookings:owner_kyc' %}?view=subscription"
+                            class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if request.GET.view == 'subscription' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+                            <div class="flex items-center gap-3">
+                                <i class="fa-solid fa-crown w-4 text-center {% if request.GET.view == 'subscription' %}text-white{% else %}text-amber-400{% endif %}"></i>
+                                <span>Gói Dịch Vụ</span>
+                            </div>
+                            {% if user.is_subscription_active %}
+                            <span class="text-[10px] font-black whitespace-nowrap {% if request.GET.view == 'subscription' %}text-emerald-100{% else %}text-emerald-400{% endif %}">
+                                Còn {{ user.subscription_days_left }} ngày
+                            </span>
+                            {% else %}
+                            <span class="text-[10px] font-black whitespace-nowrap {% if request.GET.view == 'subscription' %}text-rose-100{% else %}text-rose-400{% endif %}">
+                                Hết hạn
+                            </span>
+                            {% endif %}
                         </a>
                     </div>
                 </div>
                 {% endif %}
-
-                <!-- NHÓM 3: LIÊN KẾT NHANH -->
-                <div>
-                    <span class="px-3 text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">Liên Kết Nhanh</span>
-                    <div class="space-y-1">
-                        <!-- Xem giao diện đặt sân của khách -->
-                        <a href="{% if config_facility %}{% url 'facilities:facility_detail' config_facility.id %}{% else %}{% url 'facilities:facility_list' %}{% endif %}"
-                            target="_blank"
-                            class="flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-arrow-up-right-from-square w-4 text-center text-slate-400"></i>
-                                <span>Xem Giao Diện Đặt Sân</span>
-                            </div>
-                            <span class="text-[10px] text-slate-400">↗</span>
-                        </a>
-
-                        {% if user.is_staff or user.is_superuser %}
-                        <!-- Cổng Quản Trị Hệ Thống -->
-                        <a href="/admin/" target="_blank"
-                            class="flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-amber-300 transition">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-shield-halved w-4 text-center text-amber-400"></i>
-                                <span>Cổng Quản Trị Hệ Thống</span>
-                            </div>
-                            <span class="text-[10px] text-amber-400 font-bold">Admin</span>
-                        </a>
-                        {% endif %}
-                    </div>
-                </div>
 
             </nav>
 
@@ -423,9 +416,10 @@
                     <!-- Trạng thái gói duy trì thực tế từ Database -->
                     {% if user.is_subscription_active %}
                     <a href="{% url 'bookings:owner_kyc' %}"
+                        title="Gói duy trì hết hạn vào {{ user.subscription_expires_at|date:'d/m/Y H:i' }}"
                         class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
                         <i class="fa-solid fa-shield-halved text-emerald-600"></i>
-                        <span>Gói hoạt động</span>
+                        <span>Gói hoạt động · Còn {{ user.subscription_days_left }} ngày</span>
                     </a>
                     {% else %}
                     <a href="{% url 'bookings:owner_kyc' %}"
@@ -497,6 +491,33 @@
                 overlay.classList.add('hidden');
             }
         }
+    </script>
+
+    <script>
+        // Đổi cụm sân: giữ nguyên TRANG hiện tại (Vận Hành / Cấu Hình) nhưng trỏ sang cụm sân mới.
+        // - Với URL dạng /facility/<uuid>/... (courts, manage): thay UUID trong path.
+        // - Với các trang dùng query ?facility_id=...: thay/zả lại tham số đó.
+        (function () {
+            const switcher = document.getElementById('facilitySwitcher');
+            if (!switcher) return;
+            switcher.addEventListener('change', function () {
+                const newId = this.value;
+                const url = new URL(window.location.href);
+
+                const pathMatch = url.pathname.match(/^(.*\/facility\/)[0-9a-f\-]{36}(\/.*)?$/i);
+                if (pathMatch) {
+                    url.pathname = pathMatch[1] + newId + (pathMatch[2] || '');
+                } else {
+                    url.searchParams.set('facility_id', newId);
+                    // Bỏ các tham số edit liên quan tới cụm sân cũ để tránh mở lại item của sân khác
+                    url.searchParams.delete('edit');
+                    url.searchParams.delete('edit_court');
+                    url.searchParams.delete('image_id');
+                    url.searchParams.delete('service_id');
+                }
+                window.location.href = url.toString();
+            });
+        })();
     </script>
 
     {% block extra_js %}{% endblock %}

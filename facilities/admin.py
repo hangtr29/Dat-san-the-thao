@@ -40,7 +40,7 @@ class FacilityAdmin(admin.ModelAdmin):
             'fields': ('name', 'owner', 'status', 'is_verified', 'reputation_score', 'address', 'phone_contact', 'hotline', 'image', 'active_status'),
             'description': (
                 "<b>Quy trình duyệt cụm sân:</b> Chủ sân đăng ký tại <code>/facilities/owner/facility/register/</code> "
-                "→ hồ sơ ở trạng thái <i>Chờ duyệt hồ sơ</i> → chọn hồ sơ và bấm "
+                "→ hồ sơ ở trạng thái <i>Chưa gia hạn</i> → chọn hồ sơ và bấm "
                 "<b>\"Cấp tích xanh KYC & Kích hoạt cụm sân\"</b> để duyệt. "
                 "Cụm sân chỉ hiển thị công khai cho khách hàng khi <b>Trạng thái = Đang hoạt động</b> và <b>Tích xanh = Có</b>."
             )
@@ -91,7 +91,9 @@ class FacilityAdmin(admin.ModelAdmin):
         if obj.status == FacilityStatus.ACTIVE:
             return format_html('<span style="background-color:#16a34a;color:white;padding:3px 8px;border-radius:4px;font-weight:600;font-size:11px;">Hoạt động</span>')
         elif obj.status == FacilityStatus.PENDING_REVIEW:
-            return format_html('<span style="background-color:#d97706;color:white;padding:3px 8px;border-radius:4px;font-weight:600;font-size:11px;">Chờ duyệt</span>')
+            return format_html('<span style="background-color:#d97706;color:white;padding:3px 8px;border-radius:4px;font-weight:600;font-size:11px;">Chưa gia hạn</span>')
+        elif obj.status == FacilityStatus.REJECTED:
+            return format_html('<span style="background-color:#b91c1c;color:white;padding:3px 8px;border-radius:4px;font-weight:600;font-size:11px;">Bị từ chối</span>')
         return format_html('<span style="background-color:#dc2626;color:white;padding:3px 8px;border-radius:4px;font-weight:600;font-size:11px;">Tạm ngưng</span>')
     status_badge.short_description = "Trạng thái vận hành"
 

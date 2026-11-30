@@ -318,7 +318,23 @@ Script + Style cho MODAL bảng thông tin cụm sân kiểu Alobo.
                 </div>`;
         } else if (tab === 'gallery') {
             const gallery = data.gallery || [];
-            content.innerHTML = gallery.length ? `
+            const highlights = data.highlights || [];
+            const description = (data.description || '').trim();
+            const introHtml = (description || highlights.length) ? `
+                <div class="mb-3.5 p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-white border border-emerald-100">
+                    <p class="text-[10px] font-black uppercase text-[#006d38] tracking-wider mb-1.5">
+                        <i class="fa-solid fa-circle-info mr-1"></i> Giới thiệu cụm sân
+                    </p>
+                    ${description ? `<p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">${fimEsc(description)}</p>` : ''}
+                    ${highlights.length ? `
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            ${highlights.map(h => `
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                                    <i class="fa-solid fa-check text-[9px]"></i> ${fimEsc(h)}
+                                </span>`).join('')}
+                        </div>` : ''}
+                </div>` : '';
+            content.innerHTML = introHtml + (gallery.length ? `
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     ${gallery.map((g, i) => `
                         <button type="button" onclick="fimShowImage(${i})"
@@ -328,7 +344,7 @@ Script + Style cho MODAL bảng thông tin cụm sân kiểu Alobo.
                             <span class="block px-2 py-1.5 text-[10px] font-bold text-slate-600 truncate">${fimEsc(g.caption)}</span>
                         </button>`).join('')}
                 </div>` : `
-                <p class="text-xs text-slate-400 text-center py-8 font-bold">Chưa có ảnh nào cho cụm sân này.</p>`;
+                <p class="text-xs text-slate-400 text-center py-8 font-bold">Chưa có ảnh nào cho cụm sân này.</p>`);
         } else if (tab === 'pricing') {
             const rules = data.pricing_rules || [];
             const byDay = {};

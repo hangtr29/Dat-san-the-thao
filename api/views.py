@@ -72,12 +72,8 @@ def _tokens_for(user):
 
 
 def _published_facilities():
-    """Queryset cụm sân công khai (đã duyệt & đang hoạt động)."""
-    return Facility.objects.filter(
-        status=FacilityStatus.ACTIVE,
-        active_status=True,
-        is_verified=True,
-    )
+    """Queryset cụm sân công khai: đã duyệt + KYC + gói duy trì còn hạn."""
+    return Facility.objects.published()
 
 
 # ==========================================================================

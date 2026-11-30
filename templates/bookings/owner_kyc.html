@@ -1,6 +1,6 @@
 {% extends 'base_owner.html' %}
 
-{% block title %}Xác thực & Gói Dịch vụ | SportBook{% endblock %}
+{% block title %}{% if view_mode == 'kyc' %}Hồ Sơ Xác Thực | SportBook{% elif view_mode == 'subscription' %}Gói Dịch Vụ | SportBook{% else %}Xác thực & Gói Dịch vụ | SportBook{% endif %}{% endblock %}
 
 {% block owner_content %}
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
@@ -8,10 +8,12 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
             <h1 class="text-xl sm:text-2xl font-black text-[#04331b] flex items-center gap-2.5">
-                <i class="fa-solid fa-id-card-clip text-[#0b6b3a]"></i>
-                Hồ sơ Xác thực & Gói Dịch vụ
+                <i class="fa-solid {% if view_mode == 'subscription' %}fa-crown text-amber-500{% else %}fa-id-card-clip text-[#0b6b3a]{% endif %}"></i>
+                {% if view_mode == 'kyc' %}Hồ Sơ Xác Thực{% elif view_mode == 'subscription' %}Gói Dịch Vụ{% else %}Hồ sơ Xác thực & Gói Dịch vụ{% endif %}
             </h1>
-            <p class="text-xs text-slate-500 mt-1">Gửi hồ sơ KYC và mua/gia hạn gói duy trì nền tảng ngay trên giao diện.</p>
+            <p class="text-xs text-slate-500 mt-1">
+                {% if view_mode == 'kyc' %}Gửi hồ sơ KYC để được Ban quản trị xác thực và cấp Tích Xanh.{% elif view_mode == 'subscription' %}Mua/gia hạn gói duy trì để cụm sân tiếp tục hiển thị công khai.{% else %}Gửi hồ sơ KYC và mua/gia hạn gói duy trì nền tảng ngay trên giao diện.{% endif %}
+            </p>
         </div>
         <a href="/bookings/dashboard/"
            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition">
@@ -19,10 +21,11 @@
         </a>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="grid grid-cols-1 {% if view_mode != 'subscription' %}lg:grid-cols-12 gap-6{% endif %}">
 
         <!-- KYC -->
-        <div class="lg:col-span-7 space-y-5">
+        {% if view_mode != 'subscription' %}
+        <div class="{% if view_mode == 'kyc' %}lg:col-span-12{% else %}lg:col-span-7{% endif %} space-y-5">
             <form method="post" action="{% url 'bookings:owner_kyc' %}" enctype="multipart/form-data"
                   class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
                 {% csrf_token %}
@@ -134,7 +137,7 @@
                         <div>
                             <div class="font-black text-slate-900">Bạn chưa gửi hồ sơ xác thực KYC</div>
                             <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                                Hãy điền số CCCD, thông tin ngân hàng nhận tiền và tải lên 4 ảnh minh chứng bên dưới, sau đó bấm <strong>Gửi hồ sơ xác thực</strong>.
+                                Hãy điền số CCCD, thông tin ngân hàng nhận tiền, tải lên các ảnh minh chứng bên dưới, sau đó bấm <strong>Gửi hồ sơ xác thực</strong>.
                             </p>
                         </div>
                     </div>
@@ -180,6 +183,7 @@
                     </div>
                 </div>
 
+                <!-- ẢNH ĐỊNH DANH & PHÁP LÝ (gửi chung với hồ sơ KYC) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                     <label class="kyc-upload-card block border-2 border-dashed {% if profile.id_card_front %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
                         <input type="file" name="id_card_front" accept="image/*" class="kyc-file-input hidden">
@@ -211,34 +215,19 @@
                             {% if profile.id_card_back %}✓ Đã tải ảnh lên (nhấn để đổi){% endif %}
                         </div>
                     </label>
-                    <label class="kyc-upload-card block border-2 border-dashed {% if profile.business_license %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
+                    <label class="kyc-upload-card block border-2 border-dashed {% if profile.business_license %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition sm:col-span-2">
                         <input type="file" name="business_license" accept="image/*" class="kyc-file-input hidden">
                         <div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex items-center justify-between">
-                            <span>Giấy phép KD / HĐ thuê mặt bằng</span>
+                            <span>Giấy phép KD / giấy tờ đất hoặc HĐ thuê mặt bằng</span>
                             <span class="kyc-status-icon text-emerald-600 {% if not profile.business_license %}hidden{% endif %}"><i class="fa-solid fa-circle-check"></i></span>
                         </div>
-                        <img src="{% if profile.business_license %}{{ profile.business_license.url }}{% endif %}" alt="Giấy phép"
+                        <img src="{% if profile.business_license %}{{ profile.business_license.url }}{% endif %}" alt="Giấy phép KD"
                              class="kyc-preview-img w-full h-28 object-cover rounded-lg border border-slate-200 {% if not profile.business_license %}hidden{% endif %}">
                         <div class="kyc-placeholder text-[11px] text-slate-400 font-bold py-2 {% if profile.business_license %}hidden{% endif %}">
                             <i class="fa-solid fa-cloud-arrow-up mr-1 text-slate-400"></i>Nhấn để chọn ảnh
                         </div>
                         <div class="kyc-filename text-[10px] font-bold text-emerald-700 mt-1.5 truncate {% if not profile.business_license %}hidden{% endif %}">
                             {% if profile.business_license %}✓ Đã tải ảnh lên (nhấn để đổi){% endif %}
-                        </div>
-                    </label>
-                    <label class="kyc-upload-card block border-2 border-dashed {% if profile.bank_qr_image %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
-                        <input type="file" name="bank_qr_image" accept="image/*" class="kyc-file-input hidden">
-                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex items-center justify-between">
-                            <span>Ảnh mã QR ngân hàng</span>
-                            <span class="kyc-status-icon text-emerald-600 {% if not profile.bank_qr_image %}hidden{% endif %}"><i class="fa-solid fa-circle-check"></i></span>
-                        </div>
-                        <img src="{% if profile.bank_qr_image %}{{ profile.bank_qr_image.url }}{% endif %}" alt="QR ngân hàng"
-                             class="kyc-preview-img w-full h-28 object-cover rounded-lg border border-slate-200 {% if not profile.bank_qr_image %}hidden{% endif %}">
-                        <div class="kyc-placeholder text-[11px] text-slate-400 font-bold py-2 {% if profile.bank_qr_image %}hidden{% endif %}">
-                            <i class="fa-solid fa-cloud-arrow-up mr-1 text-slate-400"></i>Nhấn để chọn ảnh
-                        </div>
-                        <div class="kyc-filename text-[10px] font-bold text-emerald-700 mt-1.5 truncate {% if not profile.bank_qr_image %}hidden{% endif %}">
-                            {% if profile.bank_qr_image %}✓ Đã tải ảnh lên (nhấn để đổi){% endif %}
                         </div>
                     </label>
                 </div>
@@ -259,10 +248,13 @@
                     {% endif %}
                 </button>
             </form>
+
         </div>
+        {% endif %}
 
         <!-- GÓI DỊCH VỤ -->
-        <div id="subscription" class="lg:col-span-5 space-y-5 scroll-mt-20">
+        {% if view_mode != 'kyc' %}
+        <div id="subscription" class="{% if view_mode == 'subscription' %}lg:col-span-12{% else %}lg:col-span-5{% endif %} space-y-5 scroll-mt-20">
 
             <!-- Trạng thái gói hiện tại -->
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
@@ -344,49 +336,21 @@
                     <i class="fa-solid fa-layer-group text-[#0b6b3a]"></i>
                     Mua / Gia hạn gói
                 </h2>
-                <p class="text-[11px] text-slate-500 mb-4">Chuyển khoản theo QR ngân hàng của Admin, rồi tải biên lai lên đây.</p>
+                <p class="text-[11px] text-slate-500 mb-4">Chọn gói, chuyển khoản theo QR của Admin và gửi biên lai để Ban quản trị đối soát.</p>
 
-                <div class="space-y-3">
+                <button type="button" id="openBuyPlanModal"
+                        class="w-full py-3 rounded-xl bg-[#0b6b3a] hover:bg-[#064e2a] text-white font-black text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cart-plus"></i> Chọn mua / gia hạn gói
+                </button>
+
+                <div class="mt-4 space-y-2">
                     {% for plan in plans %}
-                    <form method="post" action="{% url 'bookings:owner_kyc' %}" enctype="multipart/form-data"
-                          class="border border-slate-200 rounded-xl p-4 hover:border-[#0b6b3a] transition">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="buy_plan">
-                        <input type="hidden" name="plan_id" value="{{ plan.id }}">
-
-                        <div class="flex items-start justify-between gap-3 mb-2">
-                            <div>
-                                <div class="text-sm font-black text-[#04331b]">{{ plan.name }}</div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">{{ plan.description|default:"Thời hạn " }}{{ plan.duration_days }} ngày</div>
-                            </div>
-                            <div class="text-right">
-                                <div class="text-base font-black text-[#0b6b3a]">{{ plan.price|floatformat:0 }} đ</div>
-                                <div class="text-[10px] text-slate-400 font-bold">/ {{ plan.duration_days }} ngày</div>
-                            </div>
-                        </div>
-                        {% if plan.vietqr_url %}
-                        <div class="flex items-center gap-3 mt-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                            <img src="{{ plan.vietqr_url }}" alt="VietQR gói {{ plan.name }}"
-                                 class="w-20 h-20 object-contain rounded-lg border border-slate-200 bg-white shrink-0">
-                            <p class="text-[10px] text-slate-500 leading-relaxed">
-                                Quét mã để chuyển đúng <strong class="text-slate-800">{{ plan.price|floatformat:0 }} đ</strong>,
-                                nội dung: <strong class="font-mono text-slate-800">{{ plan.transfer_memo }}</strong>
-                            </p>
-                        </div>
-                        {% endif %}
-                        <div class="flex items-center gap-2 mt-3">
-                            <input type="file" name="payment_proof" accept="image/*"
-                                   class="flex-1 text-[10px] font-bold text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-600 file:text-[10px] file:font-black">
-                            <button type="submit"
-                                    class="px-4 py-2 rounded-xl bg-[#0b6b3a] hover:bg-[#064e2a] text-white font-black text-[10px] uppercase tracking-wide transition whitespace-nowrap">
-                                Mua gói
-                            </button>
-                        </div>
-                    </form>
-                    {% empty %}
-                    <div class="py-6 text-center text-xs text-slate-400">
-                        Hiện chưa có gói dịch vụ nào được mở bán.
+                    <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+                        <span class="text-xs font-bold text-slate-700">{{ plan.name }}</span>
+                        <span class="text-xs font-black text-[#0b6b3a]">{{ plan.price|floatformat:0 }} đ <span class="text-[10px] text-slate-400 font-bold">/ {{ plan.duration_days }} ngày</span></span>
                     </div>
+                    {% empty %}
+                    <div class="py-4 text-center text-xs text-slate-400">Hiện chưa có gói dịch vụ nào được mở bán.</div>
                     {% endfor %}
                 </div>
             </div>
@@ -449,12 +413,156 @@
                 </div>
             </div>
         </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ============ MODAL: MUA / GIA HẠN GÓI ============ -->
+<div id="buyPlanModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
+        <div class="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-white rounded-t-3xl">
+            <h3 class="text-sm sm:text-base font-black text-[#04331b] flex items-center gap-2">
+                <i class="fa-solid fa-crown text-amber-500"></i> Đăng ký mua / gia hạn gói duy trì
+            </h3>
+            <button type="button" id="closeBuyPlanModal" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form method="post" action="{% url 'bookings:owner_kyc' %}" enctype="multipart/form-data" class="p-5 sm:p-6 space-y-5">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="buy_plan">
+
+            <!-- 1. Chọn cụm sân -->
+            <div>
+                <label class="block text-xs font-black text-slate-700 mb-2">
+                    <span class="inline-flex w-5 h-5 rounded-full bg-[#0b6b3a] text-white items-center justify-center text-[10px] mr-1">1</span>
+                    Chọn cụm sân muốn mua gói
+                </label>
+                <select name="facility_id" required
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="">-- Chọn cụm sân --</option>
+                    {% for f in my_facilities %}
+                    <option value="{{ f.id }}">{{ f.name }}</option>
+                    {% empty %}
+                    <option value="" disabled>Chưa có cụm sân nào</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- 2. Chọn lại gói -->
+            <div>
+                <label class="block text-xs font-black text-slate-700 mb-2">
+                    <span class="inline-flex w-5 h-5 rounded-full bg-[#0b6b3a] text-white items-center justify-center text-[10px] mr-1">2</span>
+                    Xác định gói duy trì
+                </label>
+                <div class="space-y-2" id="planOptions">
+                    {% for plan in plans %}
+                    <label class="bp-plan-option flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-emerald-400 cursor-pointer transition"
+                           data-plan-id="{{ plan.id }}" data-price="{{ plan.price|floatformat:0 }}"
+                           data-memo="{{ plan.transfer_memo }}" data-qr="{{ plan.vietqr_url }}">
+                        <input type="radio" name="plan_id" value="{{ plan.id }}" class="mt-0.5 accent-[#0b6b3a]" required>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-xs font-black text-slate-800">{{ plan.name }}</span>
+                                <span class="text-sm font-black text-[#0b6b3a] whitespace-nowrap">{{ plan.price|floatformat:0 }} đ</span>
+                            </div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">{{ plan.description|default:"Thời hạn" }} · {{ plan.duration_days }} ngày</div>
+                        </div>
+                    </label>
+                    {% empty %}
+                    <p class="text-xs text-slate-400">Hiện chưa có gói nào.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- 3. Chuyển khoản cho Admin -->
+            <div>
+                <label class="block text-xs font-black text-slate-700 mb-2">
+                    <span class="inline-flex w-5 h-5 rounded-full bg-[#0b6b3a] text-white items-center justify-center text-[10px] mr-1">3</span>
+                    Chuyển khoản phí duy trì cho Admin
+                </label>
+                {% if admin_payment.account_number %}
+                <div class="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <img id="bpQrImage" src="https://img.vietqr.io/image/{{ admin_payment.bank_id }}-{{ admin_payment.account_number }}-compact.png"
+                         alt="Mã VietQR của Admin" class="w-32 h-32 object-contain rounded-xl border border-white bg-white shadow-sm shrink-0">
+                    <div class="text-xs text-slate-700 space-y-1.5 flex-1">
+                        <div class="font-black text-[#006d38]">Mã VietQR của Admin</div>
+                        <div><span class="font-bold text-slate-500">Ngân hàng:</span> <strong>{{ admin_payment.bank_name }}</strong></div>
+                        <div><span class="font-bold text-slate-500">Số tài khoản:</span> <strong class="font-mono">{{ admin_payment.account_number }}</strong></div>
+                        <div><span class="font-bold text-slate-500">Chủ tài khoản:</span> <strong>{{ admin_payment.account_holder }}</strong></div>
+                        <p id="bpTransferHint" class="text-[11px] text-slate-600 leading-relaxed pt-1">
+                            Chọn gói ở bước 2 để xem đúng số tiền và nội dung chuyển khoản.
+                        </p>
+                    </div>
+                </div>
+                {% else %}
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-bold">
+                    Admin chưa cấu hình tài khoản nhận phí. Vui lòng liên hệ Ban quản trị.
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- 4. Biên lai + xác nhận -->
+            <div>
+                <label class="block text-xs font-black text-slate-700 mb-2">
+                    <span class="inline-flex w-5 h-5 rounded-full bg-[#0b6b3a] text-white items-center justify-center text-[10px] mr-1">4</span>
+                    Gửi ảnh biên lai chuyển khoản
+                </label>
+                <input type="file" name="payment_proof" accept="image/*" required
+                       class="w-full text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                <p class="text-[10px] text-slate-400 mt-1">Sau khi xác nhận, Ban quản trị sẽ đối soát biên lai và duyệt gói cho bạn.</p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" id="cancelBuyPlanModal" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">Hủy</button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0b6b3a] hover:bg-[#064e2a] text-white font-black text-xs uppercase tracking-wider transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-paper-plane"></i> Xác nhận gửi đơn
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
+    // Modal mua/gia hạn gói duy trì
+    (function () {
+        const modal = document.getElementById('buyPlanModal');
+        const openBtn = document.getElementById('openBuyPlanModal');
+        if (!modal || !openBtn) return;
+
+        function openModal() { modal.classList.remove('hidden'); modal.classList.add('flex'); document.body.style.overflow = 'hidden'; }
+        function closeModal() { modal.classList.add('hidden'); modal.classList.remove('flex'); document.body.style.overflow = ''; }
+
+        openBtn.addEventListener('click', openModal);
+        ['closeBuyPlanModal', 'cancelBuyPlanModal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('click', closeModal);
+        });
+        modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
+
+        // Khi chọn gói -> đổi QR và nội dung chuyển khoản tương ứng
+        const hint = document.getElementById('bpTransferHint');
+        const qr = document.getElementById('bpQrImage');
+        document.querySelectorAll('.bp-plan-option input[type=radio]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                document.querySelectorAll('.bp-plan-option').forEach(el => el.classList.remove('border-[#0b6b3a]', 'bg-emerald-50'));
+                const card = this.closest('.bp-plan-option');
+                card.classList.add('border-[#0b6b3a]', 'bg-emerald-50');
+                const amount = card.dataset.price;
+                const memo = card.dataset.memo;
+                const planQr = card.dataset.qr;
+                if (hint) hint.innerHTML = 'Chuyển đúng <strong class="text-slate-800">' + amount + ' đ</strong>' +
+                    (memo ? ', nội dung: <strong class="font-mono text-slate-800">' + memo + '</strong>' : '') +
+                    '. Sau đó tải biên lai lên để Admin đối soát.';
+                if (qr && planQr) qr.src = planQr;
+            });
+        });
+    })();
+
     // Hiển thị xem trước ảnh minh chứng KYC ngay lập tức khi Chủ sân chọn file từ máy
     document.querySelectorAll('.kyc-file-input').forEach(function (input) {
         input.addEventListener('change', function () {

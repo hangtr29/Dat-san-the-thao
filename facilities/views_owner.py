@@ -10,6 +10,7 @@ Bao gồm:
 
 from datetime import datetime, date, time, timedelta
 from decimal import Decimal
+import json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -37,9 +38,9 @@ class OwnerBaseView(LoginRequiredMixin, View):
 
     def get_owner_facilities(self, user):
         """Lấy danh sách các cụm sân thuộc quyền sở hữu của user"""
-        if user.is_superuser:
-            return Facility.objects.all()
-        return Facility.objects.filter(owner=user)
+        if user.is_superuser or getattr(user, 'role', '') == 'ADMIN':
+            return Facility.objects.all().order_by('name')
+        return Facility.objects.filter(owner=user).order_by('name')
 
 
 class FacilityRegisterView(OwnerBaseView):
@@ -59,17 +60,19 @@ class FacilityRegisterView(OwnerBaseView):
 
     template_name = 'owner/facility_register.html'
 
-    def get(self, request):
+    def get(self, request, view_mode='register'):
         my_facilities = self.get_owner_facilities(request.user)
         context = {
             'my_facilities': my_facilities,
             'categories': SportCategory.objects.all(),
             'pending_count': my_facilities.filter(status=FacilityStatus.PENDING_REVIEW).count(),
             'active_count': my_facilities.filter(status=FacilityStatus.ACTIVE).count(),
+            'view_mode': view_mode,
+            'active_menu': 'facility_profile_list' if view_mode == 'profile' else 'facility_register',
         }
         return render(request, self.template_name, context)
 
-    def post(self, request):
+    def post(self, request, view_mode='register'):
         # --- 1. Thu thập & kiểm tra dữ liệu ---
         name = request.POST.get('name', '').strip()
         address = request.POST.get('address', '').strip()
@@ -151,10 +154,23 @@ class FacilityRegisterView(OwnerBaseView):
                 active_status=False,
             )
 
-            # Ảnh bìa do chủ sân tải lên (tùy chọn)
+            # Ảnh bìa & mã QR thanh toán do chủ sân tải lên (tùy chọn)
             if 'image' in request.FILES:
                 facility.image = request.FILES['image']
-                facility.save(update_fields=['image'])
+            if 'custom_qr_image' in request.FILES:
+                facility.custom_qr_image = request.FILES['custom_qr_image']
+            if facility.image or facility.custom_qr_image:
+                facility.save(update_fields=['image', 'custom_qr_image'])
+
+            # Hồ sơ định danh/pháp lý dùng chung với KYC của chủ sân
+            from users.models import OwnerProfile
+            profile, _ = OwnerProfile.objects.get_or_create(user=request.user)
+            legal_fields = ('id_card_front', 'id_card_back', 'business_license', 'land_document')
+            for field in legal_fields:
+                if field in request.FILES:
+                    setattr(profile, field, request.FILES[field])
+            if any(f in request.FILES for f in legal_fields):
+                profile.save(update_fields=list(legal_fields))
 
             # Tạo sân con hàng loạt (1 query duy nhất -> cực nhanh trên Neon/Vercel)
             court_area = request.POST.get('court_area', 'Sân trong nhà')
@@ -228,8 +244,10 @@ class FacilityManageView(OwnerBaseView):
 
     def get_facility(self, request, facility_id=None):
         my_facilities = self.get_owner_facilities(request.user)
-        if facility_id:
-            facility = get_object_or_404(my_facilities, id=facility_id)
+        # Ưu tiên ?facility_id từ dropdown sidebar, sau đó mới tới UUID trong path.
+        requested_id = request.GET.get('facility_id') or facility_id
+        if requested_id:
+            facility = get_object_or_404(my_facilities, id=requested_id)
         else:
             facility = my_facilities.first()
         return facility, my_facilities
@@ -294,7 +312,12 @@ class FacilityManageView(OwnerBaseView):
             facility.custom_qr_image = request.FILES['custom_qr_image']
 
         facility.save()
-        messages.success(request, f"Đã cập nhật thành công thông tin cơ sở và tọa độ GPS của '{facility.name}'!")
+        messages.success(
+            request,
+            f"Đã cập nhật thông tin cơ sở '{facility.name}'. "
+            "Thay đổi đã được đồng bộ lên trang tìm kiếm cụm sân công khai "
+            f"(http://127.0.0.1:8000/facilities/) cho khách hàng thấy ngay.",
+        )
         return redirect('facilities:owner_facility_manage_detail', facility_id=facility.id)
 
 
@@ -310,8 +333,10 @@ class CourtCreateUpdateView(OwnerBaseView):
 
     def get_facility(self, request, facility_id=None):
         my_facilities = self.get_owner_facilities(request.user)
-        if facility_id:
-            facility = get_object_or_404(my_facilities, id=facility_id)
+        # Ưu tiên ?facility_id từ dropdown sidebar, sau đó mới tới UUID trong path.
+        requested_id = request.GET.get('facility_id') or facility_id
+        if requested_id:
+            facility = get_object_or_404(my_facilities, id=requested_id)
         else:
             facility = my_facilities.first()
         return facility, my_facilities
@@ -435,6 +460,25 @@ class CourtCreateUpdateView(OwnerBaseView):
             'days': days_payload,
         }
 
+        # Khung giá hiện có của sân (để nạp lại vào form khi sửa)
+        existing_rules = list(facility.pricing_rules.all().order_by('day_of_week', 'start_time'))
+        pricing_slots_json = []
+        seen = set()
+        for r in existing_rules:
+            key = (r.start_time.strftime('%H:%M'), r.end_time.strftime('%H:%M'))
+            if key in seen:
+                continue
+            seen.add(key)
+            days = sorted({rr.day_of_week for rr in existing_rules
+                           if (rr.start_time.strftime('%H:%M'), rr.end_time.strftime('%H:%M')) == key})
+            pricing_slots_json.append({
+                'start': key[0],
+                'end': key[1],
+                'price': str(r.price_per_hour),
+                'all_days': len(days) == 7,
+                'days': days,
+            })
+
         context = {
             'facility': facility,
             'config_facility': facility,
@@ -445,8 +489,79 @@ class CourtCreateUpdateView(OwnerBaseView):
             'courts': courts,
             'edit_court': edit_court,
             'matrix_preview_data': matrix_preview_data,
+            'pricing_slots_json': json.dumps(pricing_slots_json),
         }
         return render(request, self.template_name, context)
+
+    @staticmethod
+    def _parse_pricing_slots(raw):
+        """
+        Parse danh sách khung giờ do giao diện gửi lên (JSON).
+        Mỗi khung: {start: "HH:MM", end: "HH:MM", price: 120000, all_days: bool, days: [0..6]}
+        Trả về list chuẩn hóa (bỏ khung thiếu giá / sai định dạng).
+        """
+        slots = []
+        if not raw:
+            return slots
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError):
+            return slots
+
+        for item in data:
+            try:
+                start = datetime.strptime(item['start'], '%H:%M').time()
+                end = datetime.strptime(item['end'], '%H:%M').time()
+                price = Decimal(str(item.get('price', '0')).replace('.', '').replace(',', ''))
+            except Exception:
+                continue
+            if price <= 0 or start >= end:
+                continue
+            all_days = bool(item.get('all_days'))
+            days = [int(d) for d in item.get('days', []) if 0 <= int(d) <= 6]
+            if not all_days and not days:
+                continue
+            slots.append({
+                'start': start,
+                'end': end,
+                'price': price,
+                'all_days': all_days,
+                'days': list(range(7)) if all_days else sorted(set(days)),
+            })
+        return slots
+
+    @staticmethod
+    def _find_missing_priced_slots(facility, pricing_slots, day_slots_raw):
+        """
+        Kiểm tra các khung giờ trong ngày (theo giờ mở/đóng cửa của cụm sân)
+        xem đã được đặt giá hết chưa. Trả về danh sách mô tả khung còn thiếu giá.
+        """
+        if not day_slots_raw:
+            return []
+        try:
+            day_slots = json.loads(day_slots_raw)
+        except (ValueError, TypeError):
+            return []
+
+        covered = [(slot['start'], slot['end']) for slot in pricing_slots]
+
+        missing = []
+        for ds in day_slots:
+            try:
+                s = datetime.strptime(ds['start'], '%H:%M').time()
+                e = datetime.strptime(ds['end'], '%H:%M').time()
+            except Exception:
+                continue
+            # Khung giờ này đã có giá nếu:
+            #  - có 1 khung giá bao trọn nó, HOẶC
+            #  - nó nằm trọn trong 1 khung giá đã đặt
+            covered_by = any(
+                (cs <= s and ce >= e) or (s <= cs and e <= ce)
+                for cs, ce in covered
+            )
+            if not covered_by:
+                missing.append(f"{ds['start']} - {ds['end']}")
+        return missing
 
     def post(self, request, facility_id=None):
         facility, my_facilities = self.get_facility(request, facility_id)
@@ -460,15 +575,28 @@ class CourtCreateUpdateView(OwnerBaseView):
         surface_type = request.POST.get('surface_type', 'Thảm PVC chuyên dụng')
         is_active = request.POST.get('is_active') == 'on'
 
-        # Giá thường và giá cao điểm
-        off_peak_price_val = request.POST.get('off_peak_price', '120000').replace('.', '').replace(',', '')
-        peak_price_val = request.POST.get('peak_price', '180000').replace('.', '').replace(',', '')
-        try:
-            off_peak_price = Decimal(off_peak_price_val)
-            peak_price = Decimal(peak_price_val)
-        except Exception:
-            off_peak_price = Decimal('120000')
-            peak_price = Decimal('180000')
+        # --- Biểu giá theo KHUNG GIỜ (mỗi khung 1 đơn giá riêng) ---
+        # Form gửi: pricing_slots = JSON [{start, end, price, all_days, days:[0..6]}]
+        pricing_slots = self._parse_pricing_slots(request.POST.get('pricing_slots', ''))
+        if not pricing_slots:
+            messages.error(
+                request,
+                "Bạn chưa thiết lập giá cho khung giờ nào. Vui lòng chọn ít nhất một khung giờ và nhập đơn giá.",
+            )
+            return redirect('facilities:owner_court_manage', facility_id=facility.id)
+
+        # Kiểm tra các khung giờ trong ngày đã đặt giá đủ chưa
+        missing_slots = self._find_missing_priced_slots(
+            facility, pricing_slots, request.POST.get('day_slots', '')
+        )
+        if missing_slots:
+            messages.error(
+                request,
+                "Có khung giờ chưa được đặt giá: "
+                + ", ".join(missing_slots)
+                + ". Vui lòng nhập đơn giá cho các khung giờ này hoặc chọn 'Tất cả khung giờ' để áp dụng giá chung.",
+            )
+            return redirect('facilities:owner_court_manage', facility_id=facility.id)
 
         if not court_name or not category_id:
             messages.error(request, "Vui lòng nhập tên sân và chọn môn thể thao.")
@@ -498,26 +626,19 @@ class CourtCreateUpdateView(OwnerBaseView):
 
         # Thiết lập Quy tắc định giá (PricingRule) cho 7 ngày trong tuần
         # Giờ thường: Mở cửa -> 17:00; Giờ cao điểm: 17:00 -> Đóng cửa
-        peak_start_time = time(17, 0)
-        facility.pricing_rules.filter(facility=facility).delete() # Cập nhật lại biểu giá chuẩn
+        facility.pricing_rules.all().delete()  # Cập nhật lại biểu giá theo khung giờ mới
 
-        for day in range(7):
-            # Khung giờ thường
-            PricingRule.objects.create(
-                facility=facility,
-                day_of_week=day,
-                start_time=facility.open_time,
-                end_time=peak_start_time,
-                price_per_hour=off_peak_price
-            )
-            # Khung giờ cao điểm
-            PricingRule.objects.create(
-                facility=facility,
-                day_of_week=day,
-                start_time=peak_start_time,
-                end_time=facility.close_time,
-                price_per_hour=peak_price
-            )
+        total_rules = 0
+        for slot in pricing_slots:
+            for day in slot['days']:
+                PricingRule.objects.create(
+                    facility=facility,
+                    day_of_week=day,
+                    start_time=slot['start'],
+                    end_time=slot['end'],
+                    price_per_hour=slot['price'],
+                )
+                total_rules += 1
 
         # Tự động phát sinh ma trận TimeSlot (chia nhỏ 30 phút) cho ngày hôm nay và 7 ngày tiếp theo
         today = timezone.localdate()
@@ -532,7 +653,7 @@ class CourtCreateUpdateView(OwnerBaseView):
         messages.success(
             request,
             f"{action_msg}! Đã tự động tạo {total_slots_created} slot giờ (chia nhỏ 30 phút) trong 8 ngày tới "
-            f"với giá Thường ({int(off_peak_price):,} đ/giờ) & Cao điểm ({int(peak_price):,} đ/giờ)."
+            f"với {total_rules} quy tắc định giá theo khung giờ. Biểu giá đã cập nhật hiển thị trên trang tìm kiếm cụm sân."
         )
         return redirect('facilities:owner_court_manage', facility_id=facility.id)
 
@@ -570,8 +691,10 @@ class OwnerBookingApprovalView(OwnerBaseView):
         booking = get_object_or_404(Booking, booking_code=booking_code)
         first_slot = booking.slots.select_related('court__facility').first()
 
-        # Kiểm tra thẩm quyền quản lý của chủ sân
-        if first_slot and first_slot.court.facility.owner != request.user and not request.user.is_staff:
+        # Chỉ Admin nền tảng mới được qua mặt quyền sở hữu (không dùng is_staff:
+        # tài khoản chủ sân cũng có thể có cờ staff để vào các trang nội bộ).
+        is_platform_admin = request.user.is_superuser or getattr(request.user, 'role', '') == 'ADMIN'
+        if first_slot and first_slot.court.facility.owner != request.user and not is_platform_admin:
             return HttpResponseForbidden("Bạn không có quyền quản lý đơn đặt của sân này.")
 
         # Gọi các phương thức OOP đóng gói trong Model Booking

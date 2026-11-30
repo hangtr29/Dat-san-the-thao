@@ -40,11 +40,8 @@ def search_suggest(request):
         return JsonResponse({'facilities': [], 'categories': []})
 
     # 1. Tìm cụm sân theo tên hoặc địa chỉ (Chống sân ma)
-    facilities = Facility.objects.filter(
+    facilities = Facility.objects.published().filter(
         Q(name__icontains=query) | Q(address__icontains=query),
-        active_status=True,
-        is_verified=True,
-        status=FacilityStatus.ACTIVE
     ).prefetch_related('courts')[:5]
 
     fac_data = []
@@ -119,14 +116,11 @@ def facility_info_api(request, facility_id):
     mà không phải tải lại toàn bộ trang.
     """
     facility = get_object_or_404(
-        Facility.objects.prefetch_related(
+        Facility.objects.published().prefetch_related(
             'courts', 'courts__category', 'gallery_images',
             'pricing_rules', 'addon_services',
         ),
         id=facility_id,
-        active_status=True,
-        status=FacilityStatus.ACTIVE,
-        is_verified=True,
     )
 
     courts = list(facility.courts.filter(is_active=True).select_related('category'))
@@ -229,12 +223,8 @@ def facility_list(request):
     selected_category_slug = request.GET.get('category')
     search_query = request.GET.get('q', '').strip()
 
-    # Bộ lọc chống sân ma: Phải có tích xanh và ở trạng thái ACTIVE
-    base_qs = Facility.objects.filter(
-        active_status=True,
-        is_verified=True,
-        status=FacilityStatus.ACTIVE
-    )
+    # Bộ lọc chống sân ma + chưa gia hạn: đã duyệt, tích xanh, KYC và gói còn hạn
+    base_qs = Facility.objects.published()
 
     total_facilities_count = base_qs.count()
     facilities = base_qs.prefetch_related(
@@ -303,13 +293,9 @@ def facility_list(request):
         facility_list.sort(key=lambda f: -f.get_total_reviews())
 
     # Khoảng giá toàn hệ thống để cấu hình thanh kéo giá
-    # Chỉ tính cụm sân đã được duyệt & đang hoạt động (đồng bộ bộ lọc chống sân ma)
+    # Chỉ tính cụm sân đã được duyệt & đang hoạt động & gói còn hạn (đồng bộ bộ lọc chống sân ma)
     all_prices = []
-    for f in Facility.objects.filter(
-        active_status=True,
-        status=FacilityStatus.ACTIVE,
-        is_verified=True,
-    ):
+    for f in Facility.objects.published():
         p = f.get_min_price()
         if p:
             all_prices.append(p)
@@ -366,12 +352,8 @@ def facility_map(request):
     selected_category_slug = request.GET.get('category', '')
     search_query = request.GET.get('q', '').strip()
 
-    # Chỉ hiển thị sân đã xác minh tích xanh & đang hoạt động (chống sân ma)
-    facilities = Facility.objects.filter(
-        active_status=True,
-        is_verified=True,
-        status=FacilityStatus.ACTIVE
-    ).prefetch_related('courts', 'courts__category', 'gallery_images', 'addon_services')
+    # Chỉ hiển thị sân đã xác minh tích xanh, KYC và gói duy trì còn hạn (chống sân ma)
+    facilities = Facility.objects.published().prefetch_related('courts', 'courts__category', 'gallery_images', 'addon_services')
 
     if selected_category_slug:
         facilities = facilities.filter(courts__category__slug=selected_category_slug).distinct()
@@ -510,14 +492,11 @@ def facility_detail(request, facility_id):
         pass
 
     facility = get_object_or_404(
-        Facility.objects.prefetch_related(
+        Facility.objects.published().prefetch_related(
             'courts', 'courts__category', 'gallery_images',
             'pricing_rules', 'addon_services',
         ),
         id=facility_id,
-        active_status=True,
-        status=FacilityStatus.ACTIVE,
-        is_verified=True,
     )
     
     # Xử lý chọn ngày (mặc định hôm nay)

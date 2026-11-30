@@ -360,29 +360,14 @@
                         </div>
                         {% endif %}
 
-                        <!-- Đồ ăn & Khác -->
-                        {% if addon_groups.food or addon_groups.other %}
+                        <!-- Đồ ăn -->
+                        {% if addon_groups.food %}
                         <div class="space-y-2">
                             <div class="flex items-center gap-2 text-[#facc15] font-black text-xs sm:text-sm uppercase tracking-wide">
                                 <i class="fa-solid fa-utensils"></i>
-                                <span>Dịch vụ khác</span>
+                                <span>Đồ ăn</span>
                             </div>
                             {% for svc in addon_groups.food %}
-                            <div class="flex items-center justify-between gap-3 bg-[#023e1f]/70 border border-emerald-800/40 rounded-xl px-4 py-3">
-                                <div class="min-w-0">
-                                    <div class="text-white font-bold text-xs sm:text-sm truncate">{{ svc.name }}</div>
-                                    <div class="text-[#facc15] font-black text-xs mt-0.5">{{ svc.unit_price|floatformat:0 }} đ / {{ svc.get_unit_label }}</div>
-                                </div>
-                                <div class="flex items-center gap-2 flex-shrink-0">
-                                    <button type="button" onclick="changeAddonQty('{{ svc.id }}', -1)" class="w-8 h-8 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-black">−</button>
-                                    <input type="number" min="0" max="20" value="0" name="addon_{{ svc.id }}" data-price="{{ svc.unit_price }}"
-                                           onchange="updateAddonTotal()"
-                                           class="addon-qty w-14 bg-white text-slate-800 rounded-lg px-2 py-2 text-center text-sm font-black focus:outline-none focus:ring-2 focus:ring-[#facc15]">
-                                    <button type="button" onclick="changeAddonQty('{{ svc.id }}', 1)" class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black">+</button>
-                                </div>
-                            </div>
-                            {% endfor %}
-                            {% for svc in addon_groups.other %}
                             <div class="flex items-center justify-between gap-3 bg-[#023e1f]/70 border border-emerald-800/40 rounded-xl px-4 py-3">
                                 <div class="min-w-0">
                                     <div class="text-white font-bold text-xs sm:text-sm truncate">{{ svc.name }}</div>

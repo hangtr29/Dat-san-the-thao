@@ -1,11 +1,11 @@
 {% extends 'base_owner.html' %}
 {% load static %}
 
-{% block title %}Đăng Ký Cụm Sân Mới | SportBook Manager{% endblock %}
+{% block title %}{% if view_mode == 'profile' %}Hồ Sơ Cụm Sân | SportBook Manager{% else %}Đăng Ký Cụm Sân Mới | SportBook Manager{% endif %}{% endblock %}
 
 {% block breadcrumb_current %}
 <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 shrink-0"></i>
-<span class="text-emerald-700 font-extrabold truncate shrink-0">Đăng ký cụm sân mới</span>
+<span class="text-emerald-700 font-extrabold truncate shrink-0">{% if view_mode == 'profile' %}Hồ sơ cụm sân{% else %}Đăng ký cụm sân mới{% endif %}</span>
 {% endblock %}
 
 {% block owner_content %}
@@ -18,15 +18,19 @@
     <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         <div class="max-w-2xl">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur">
-                <i class="fa-solid fa-building-circle-check"></i> Hồ sơ cụm sân
+                <i class="fa-solid fa-building-circle-check"></i> {% if view_mode == 'profile' %}Hồ sơ cụm sân{% else %}Đăng ký cụm sân{% endif %}
             </span>
             <h1 class="mt-3 text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">
-                Đăng ký cụm sân mới
+                {% if view_mode == 'profile' %}Hồ sơ cụm sân của tôi{% else %}Đăng ký cụm sân mới{% endif %}
             </h1>
             <p class="mt-2 text-sm text-emerald-50/90 leading-relaxed">
+                {% if view_mode == 'profile' %}
+                Theo dõi trạng thái duyệt, thông tin đã gửi và tiến trình cấp Tích Xanh cho từng cụm sân của bạn.
+                {% else %}
                 Điền hồ sơ thông tin cơ sở của bạn. Hệ thống sẽ chuyển hồ sơ tới
                 <span class="font-bold text-white">Ban quản trị</span> để kiểm tra thực địa & cấp tích xanh KYC.
                 Chỉ sau khi được duyệt, cụm sân mới hiển thị công khai cho khách hàng đặt sân.
+                {% endif %}
             </p>
         </div>
 
@@ -34,7 +38,7 @@
         <div class="flex gap-3 shrink-0">
             <div class="px-5 py-4 rounded-2xl bg-white/15 backdrop-blur border border-white/20 text-center">
                 <div class="text-2xl font-black text-white leading-none">{{ pending_count }}</div>
-                <div class="text-[10px] font-bold text-emerald-50/80 uppercase tracking-wide mt-1.5">Đang chờ duyệt</div>
+                <div class="text-[10px] font-bold text-emerald-50/80 uppercase tracking-wide mt-1.5">Chưa gia hạn</div>
             </div>
             <div class="px-5 py-4 rounded-2xl bg-white/15 backdrop-blur border border-white/20 text-center">
                 <div class="text-2xl font-black text-white leading-none">{{ active_count }}</div>
@@ -44,7 +48,8 @@
     </div>
 </div>
 
-<!-- ============ 3 BƯỚC QUY TRÌNH ============ -->
+<!-- ============ 3 BƯỚC QUY TRÌNH (chỉ ở trang đăng ký) ============ -->
+{% if view_mode != 'profile' %}
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
     <!-- Bước 1 -->
     <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm">
@@ -97,9 +102,10 @@
         </div>
     </div>
 </div>
+{% endif %}
 
-<!-- ============ HỒ SƠ CỤM SÂN CỦA TÔI (HIỂN THỊ NỔI BẬT NGAY ĐẦU TRANG) ============ -->
-{% if my_facilities %}
+<!-- ============ HỒ SƠ CỤM SÂN CỦA TÔI (chỉ ở trang Hồ sơ) ============ -->
+{% if view_mode == 'profile' and my_facilities %}
 <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -108,11 +114,37 @@
                 Hồ sơ cụm sân của tôi ({{ my_facilities|length }})
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">Theo dõi chi tiết thông tin đã gửi và trạng thái phê duyệt từ Ban quản trị.</p>
+            <!-- Thời hạn gói duy trì của tài khoản chủ sân -->
+            <div class="mt-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-xl border text-[11px] font-bold
+                {% if user.is_subscription_active %}bg-emerald-50 border-emerald-200 text-emerald-800{% else %}bg-rose-50 border-rose-200 text-rose-800{% endif %}">
+                <span class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-crown {% if user.is_subscription_active %}text-amber-500{% else %}text-rose-500{% endif %}"></i>
+                    Gói duy trì:
+                    {% if user.is_subscription_active %}
+                    <strong class="text-emerald-700">Còn {{ user.subscription_days_left }} ngày</strong>
+                    {% else %}
+                    <strong class="text-rose-700">Đã hết hạn / Chưa đăng ký</strong>
+                    {% endif %}
+                </span>
+                {% if user.subscription_expires_at %}
+                <span class="flex items-center gap-1.5">
+                    <i class="fa-regular fa-calendar-check"></i>
+                    Hết hạn lúc: <strong>{{ user.subscription_expires_at|date:"d/m/Y H:i" }}</strong>
+                </span>
+                {% endif %}
+            </div>
         </div>
+        {% if view_mode == 'profile' %}
+        <a href="{% url 'facilities:owner_facility_register' %}"
+                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i> <span>Đăng ký thêm cụm sân mới</span>
+        </a>
+        {% else %}
         <button type="button" id="toggleRegisterFormBtn"
                 class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition flex items-center gap-1.5 cursor-pointer">
             <i class="fa-solid fa-plus"></i> <span>Đăng ký thêm cụm sân mới</span>
         </button>
+        {% endif %}
     </div>
 
     {% for fac in my_facilities %}
@@ -127,9 +159,13 @@
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-600 text-white shadow-xs">
                     <i class="fa-solid fa-circle-check"></i> Đã duyệt • Đang mở bán (Tích Xanh)
                 </span>
+                {% elif fac.status == 'REJECTED' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-red-600 text-white shadow-xs">
+                    <i class="fa-solid fa-circle-xmark"></i> Bị từ chối — cần chỉnh sửa lại
+                </span>
                 {% elif fac.status == 'PENDING_REVIEW' %}
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-amber-500 text-white shadow-xs">
-                    <i class="fa-solid fa-hourglass-half animate-pulse"></i> Đã gửi hồ sơ • Đang chờ Admin duyệt
+                    <i class="fa-solid fa-hourglass-half animate-pulse"></i> Chưa gia hạn gói duy trì
                 </span>
                 {% else %}
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-rose-600 text-white shadow-xs">
@@ -210,9 +246,15 @@
                     <span class="text-sky-600 flex items-center gap-1">
                         <i class="fa-solid fa-shield-check"></i> 3. Đã cấp Tích Xanh & Mở bán
                     </span>
+                    {% elif fac.status == 'REJECTED' %}
+                    <span class="text-red-600 flex items-center gap-1">
+                        <i class="fa-solid fa-circle-xmark"></i> 2. Bị Ban quản trị từ chối
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[9px] text-slate-300"></i>
+                    <span class="text-slate-400">3. Chỉnh sửa & gửi lại để được duyệt</span>
                     {% elif fac.status == 'PENDING_REVIEW' %}
                     <span class="text-amber-600 flex items-center gap-1">
-                        <i class="fa-solid fa-hourglass-half"></i> 2. Đang chờ Ban quản trị kiểm duyệt
+                        <i class="fa-solid fa-hourglass-half"></i> 2. Chưa gia hạn gói duy trì
                     </span>
                     <i class="fa-solid fa-chevron-right text-[9px] text-slate-300"></i>
                     <span class="text-slate-400">3. Cấp Tích Xanh & Mở bán</span>
@@ -222,6 +264,12 @@
                     </span>
                     {% endif %}
                 </div>
+                {% if fac.status == 'REJECTED' and fac.rejection_reason %}
+                <div class="mt-3 px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-[11px] font-bold text-red-700 flex items-start gap-2">
+                    <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                    <span>Lý do từ chối: {{ fac.rejection_reason }}</span>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -229,8 +277,9 @@
 </div>
 {% endif %}
 
-<!-- ============ FORM ĐĂNG KÝ ============ -->
-<form method="post" enctype="multipart/form-data" class="space-y-6 {% if my_facilities %}hidden{% endif %}" id="facilityRegisterForm">
+<!-- ============ FORM ĐĂNG KÝ (chỉ ở trang Đăng ký) ============ -->
+{% if view_mode != 'profile' %}
+<form method="post" enctype="multipart/form-data" class="space-y-6" id="facilityRegisterForm">
     {% csrf_token %}
 
     <!-- CARD 1: THÔNG TIN CƠ SỞ -->
@@ -427,14 +476,61 @@
                 </div>
             </div>
 
-            <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3">
-                <i class="fa-solid fa-circle-info text-amber-500 mt-0.5 shrink-0"></i>
-                <p class="text-xs text-amber-800 leading-relaxed">
-                    Hệ thống sẽ tự động sinh <span class="font-black">mã QR VietQR động</span> kèm số tiền và mã đơn
-                    để khách không phải tự nhập tay. Tiền chuyển thẳng về tài khoản của bạn.
-                    Thông tin này được Ban quản trị kiểm tra lại trước khi duyệt.
-                </p>
+        </div>
+    </div>
+
+    <!-- CARD 3: HỒ SƠ ĐỊNH DANH & PHÁP LÝ (ĐỐI CHIẾU KYC) -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-id-card"></i>
             </div>
+            <div>
+                <h3 class="text-sm font-black text-slate-900 uppercase tracking-wide">4. Hồ Sơ Định Danh & Pháp Lý (Đối chiếu KYC)</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Ảnh bạn tải lên được dùng chung với hồ sơ xác thực để Ban quản trị đối chiếu.</p>
+            </div>
+        </div>
+        <div class="p-5 sm:p-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                    <label class="block text-xs font-bold text-slate-800">Ảnh CCCD Mặt Trước</label>
+                    <input type="file" name="id_card_front" accept="image/*"
+                        class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                    <label class="block text-xs font-bold text-slate-800">Ảnh CCCD Mặt Sau</label>
+                    <input type="file" name="id_card_back" accept="image/*"
+                        class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                    <label class="block text-xs font-bold text-slate-800">Giấy Phép Kinh Doanh</label>
+                    <input type="file" name="business_license" accept="image/*"
+                        class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                    <label class="block text-xs font-bold text-slate-800">Giấy Tờ Đất / Hợp Đồng Thuê Mặt Bằng</label>
+                    <input type="file" name="land_document" accept="image/*"
+                        class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CARD 4: QR THANH TOÁN DO CHỦ SÂN CUNG CẤP -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <div>
+                <h3 class="text-sm font-black text-slate-900 uppercase tracking-wide">5. Mã QR Thanh Toán Cho Khách Hàng</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Chủ sân tải lên mã QR của mình để khách quét chuyển tiền trực tiếp.</p>
+            </div>
+        </div>
+        <div class="p-5 sm:p-6">
+            <input type="file" name="custom_qr_image" accept="image/*"
+                class="w-full text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+            <p class="text-[10px] text-slate-400 mt-1.5">Khách hàng sẽ thấy mã QR này khi đặt lịch và thanh toán cho cụm sân của bạn.</p>
         </div>
     </div>
 
@@ -456,6 +552,7 @@
         </div>
     </div>
 </form>
+{% endif %}
 
 {% endblock %}
 

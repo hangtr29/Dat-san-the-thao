@@ -14,6 +14,7 @@ urlpatterns = [
     
     # Phân hệ Nghiệp vụ Chủ Sân (Owner Subsystem)
     path('owner/facility/register/', views_owner.FacilityRegisterView.as_view(), name='owner_facility_register'),
+    path('owner/facility/profile/', views_owner.FacilityRegisterView.as_view(), {'view_mode': 'profile'}, name='owner_facility_profile'),
     path('owner/facility/manage/', views_owner.FacilityManageView.as_view(), name='owner_facility_manage'),
     path('owner/facility/<uuid:facility_id>/manage/', views_owner.FacilityManageView.as_view(), name='owner_facility_manage_detail'),
     path('owner/courts/', views_owner.CourtCreateUpdateView.as_view(), name='owner_court_manage_default'),

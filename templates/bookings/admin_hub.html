@@ -23,7 +23,7 @@
             <div class="mt-3 flex items-baseline gap-2">
                 <span class="text-2xl font-black text-slate-900">{{ stats.total_facilities }}</span>
                 <span class="text-xs font-bold {% if stats.pending_facilities > 0 %}text-amber-600{% else %}text-emerald-600{% endif %}">
-                    {% if stats.pending_facilities > 0 %}{{ stats.pending_facilities }} chờ duyệt{% else %}Tất cả đã duyệt{% endif %}
+                    {% if stats.pending_facilities > 0 %}{{ stats.pending_facilities }} chưa gia hạn{% else %}Tất cả đã duyệt{% endif %}
                 </span>
             </div>
         </a>
@@ -97,6 +97,27 @@
         <div class="p-5">
             {% if admin_tab == 'facilities' %}
             <!-- TAB 1: DUYỆT CỤM SÂN & TÍCH XANH -->
+            <div class="p-3 sm:p-4 border-b border-slate-100">
+                <form method="get" class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="tab" value="facilities">
+                    <div class="relative flex-1 min-w-[240px]">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" name="q" value="{{ search_query }}"
+                               placeholder="Tìm theo tên sân, địa chỉ, chủ sân, trạng thái..."
+                               class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500">
+                    </div>
+                    <button type="submit"
+                            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] uppercase tracking-wider transition">
+                        <i class="fa-solid fa-magnifying-glass mr-1"></i>Tìm
+                    </button>
+                    {% if search_query %}
+                    <a href="?tab=facilities" class="px-3 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-[11px] hover:bg-slate-50 transition">
+                        <i class="fa-solid fa-xmark mr-1"></i>Xóa lọc
+                    </a>
+                    {% endif %}
+                    <span class="text-[11px] text-slate-400 font-bold">{{ facilities_list|length }} / {{ stats.total_facilities }} cụm sân</span>
+                </form>
+            </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
@@ -167,7 +188,9 @@
                                 {% if fac.status == 'ACTIVE' %}
                                 <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Đang hoạt động</span>
                                 {% elif fac.status == 'PENDING_REVIEW' %}
-                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">Chờ duyệt</span>
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">Chưa gia hạn</span>
+                                {% elif fac.status == 'REJECTED' %}
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-100 text-red-700">Bị từ chối</span>
                                 {% else %}
                                 <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Tạm ngưng</span>
                                 {% endif %}
@@ -185,10 +208,13 @@
                                             class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-[11px] transition inline-flex items-center gap-1">
                                         <i class="fa-solid fa-eye text-[10px]"></i>Xem chi tiết
                                     </button>
-                                    <form method="post" class="inline-flex gap-1.5">
+                                    <form method="post" class="inline-flex flex-col items-end gap-1.5">
                                         {% csrf_token %}
                                         <input type="hidden" name="tab" value="facilities">
                                         <input type="hidden" name="target_id" value="{{ fac.id }}">
+                                        <input type="text" name="reason" placeholder="Lý do dừng (nếu có)…"
+                                               class="w-48 px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700">
+                                        <span class="inline-flex gap-1.5">
                                         {% if fac.status != 'ACTIVE' or not fac.is_verified %}
                                         <button type="submit" name="action" value="approve_facility"
                                                 class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">
@@ -201,6 +227,13 @@
                                             Tạm ngưng
                                         </button>
                                         {% endif %}
+                                        {% if fac.status == 'PENDING_REVIEW' or fac.status == 'SUSPENDED' %}
+                                        <button type="submit" name="action" value="reject_facility"
+                                                class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] transition">
+                                            Dừng
+                                        </button>
+                                        {% endif %}
+                                        </span>
                                     </form>
                                 </div>
                             </td>
@@ -693,6 +726,10 @@
                             class="hidden px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold text-xs transition inline-flex items-center gap-1.5">
                         <i class="fa-solid fa-ban"></i>Tạm ngưng cụm sân
                     </button>
+                    <button type="submit" name="action" value="reject_facility" id="fd-btn-reject"
+                            class="hidden px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-sm transition inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-ban"></i>Dừng cụm sân
+                    </button>
                 </form>
             </div>
         </div>
@@ -878,6 +915,7 @@
         document.getElementById('fd-action-target-id').value = d.id;
         const btnApprove = document.getElementById('fd-btn-approve');
         const btnSuspend = document.getElementById('fd-btn-suspend');
+        const btnReject = document.getElementById('fd-btn-reject');
         if (d.status !== 'ACTIVE' || !d.is_verified) {
             btnApprove.classList.remove('hidden');
         } else {
@@ -887,6 +925,12 @@
             btnSuspend.classList.remove('hidden');
         } else {
             btnSuspend.classList.add('hidden');
+        }
+        // Sân chờ duyệt mới được "Dừng"; sân đã duyệt chỉ có "Tạm ngưng"
+        if (d.status === 'PENDING_REVIEW' || d.status === 'SUSPENDED') {
+            btnReject.classList.remove('hidden');
+        } else {
+            btnReject.classList.add('hidden');
         }
 
         modal.classList.remove('hidden');

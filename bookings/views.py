@@ -1288,6 +1288,16 @@ def owner_dashboard(request):
     from facilities.models import FacilityReview
     active_tab = request.GET.get('tab', 'orders')
 
+    # Tab "settings" (Thông Tin Cơ Sở & VietQR) đã được gộp vào trang
+    # "Chỉnh Sửa Thông Tin Cơ Sở" -> chuyển hướng để link cũ vẫn dùng được.
+    if active_tab == 'settings':
+        target_facility = my_facilities.first()
+        if facility_id:
+            target_facility = my_facilities.filter(id=facility_id).first() or target_facility
+        if target_facility:
+            return redirect('facilities:owner_facility_manage_detail', facility_id=target_facility.id)
+        return redirect('facilities:owner_facility_manage')
+
     # Tối ưu tốc độ: Chủ sân mới đăng ký (chưa có cụm sân nào) -> bỏ qua toàn bộ 14 truy vấn DB
     if not target_ids:
         bookings_qs = Booking.objects.none()
@@ -1446,6 +1456,7 @@ def owner_dashboard(request):
         'my_facilities': my_facilities,
         'selected_facility_id': current_facility_id,
         'config_facility': config_facility,
+        'owner_profile': getattr(request.user, 'owner_profile', None),
         'active_tab': active_tab,
         'bookings': page_obj.object_list,
         'booking_tickets_map': booking_tickets_map,
@@ -1692,7 +1703,8 @@ def owner_update_facility(request):
         messages.error(request, "Không tìm thấy cụm sân.")
         return redirect('bookings:owner_dashboard')
 
-    if facility.owner != request.user and not request.user.is_staff:
+    is_platform_admin = request.user.is_superuser or getattr(request.user, 'role', '') == 'ADMIN'
+    if facility.owner != request.user and not is_platform_admin:
         return HttpResponseForbidden("Bạn không có quyền quản lý cụm sân này.")
 
     facility.name = request.POST.get('name', facility.name).strip()
@@ -1708,6 +1720,18 @@ def owner_update_facility(request):
         facility.custom_qr_image = request.FILES['custom_qr_image']
 
     facility.save()
+
+    # Ảnh mã QR ngân hàng thuộc hồ sơ KYC của chủ sân, được upload từ trang
+    # "Thông Tin Cơ Sở & VietQR" (form này) thay vì trang xác thực.
+    profile = getattr(request.user, 'owner_profile', None)
+    if profile:
+        for field in ('bank_qr_image', 'id_card_front', 'id_card_back', 'business_license', 'land_document'):
+            if field in request.FILES:
+                setattr(profile, field, request.FILES[field])
+        profile.save(update_fields=[
+            'bank_qr_image', 'id_card_front', 'id_card_back', 'business_license', 'land_document',
+        ])
+
     messages.success(request, f"Đã lưu thành công thông tin & cấu hình VietQR cho sân '{facility.name}'!")
     return redirect(f"{request.POST.get('next') or '/bookings/dashboard/'}?tab=settings&facility_id={facility.id}")
 
@@ -1729,7 +1753,8 @@ def owner_reply_review(request, review_id):
         messages.error(request, "Không tìm thấy đánh giá.")
         return redirect('bookings:owner_dashboard')
 
-    if review.facility.owner != request.user and not request.user.is_staff:
+    is_platform_admin = request.user.is_superuser or getattr(request.user, 'role', '') == 'ADMIN'
+    if review.facility.owner != request.user and not is_platform_admin:
         return HttpResponseForbidden("Bạn không có quyền quản lý cụm sân này.")
 
     reply_text = request.POST.get('owner_reply', '').strip()
@@ -1767,7 +1792,8 @@ def owner_booking_detail(request, booking_code):
     slots = booking.slots.select_related('court__facility', 'court__category').all()
     if slots:
         facility = slots.first().court.facility
-        if facility.owner != request.user and not request.user.is_staff:
+        is_platform_admin = request.user.is_superuser or getattr(request.user, 'role', '') == 'ADMIN'
+        if facility.owner != request.user and not is_platform_admin:
             return HttpResponseForbidden("Bạn không có quyền xem đơn đặt của sân này.")
 
     slots_list = [{
@@ -2214,7 +2240,11 @@ def owner_manage_addons(request):
                     unit_price=price,
                     is_active=request.POST.get('is_active') == 'on',
                 )
-                messages.success(request, f"Đã thêm dịch vụ '{name}'.")
+                messages.success(
+                    request,
+                    f"Đã thêm dịch vụ '{name}' vào danh mục dịch vụ phụ của cụm sân '{facility.name}'. "
+                    "Dịch vụ sẽ hiển thị cho khách hàng ngay khi đặt sân tại cụm sân này.",
+                )
             return redirect(f"{request.POST.get('next') or '/bookings/dashboard/'}?tab=services&facility_id={facility.id}")
 
     services = []
@@ -2229,7 +2259,8 @@ def owner_manage_addons(request):
         'facility': facility,
         'services': services,
         'unit_choices': AddonService.UNIT_CHOICES,
-        'category_choices': AddonService.CATEGORY_CHOICES,
+        # Bỏ nhóm "Khác" khỏi giao diện (chỉ giữ Thuê dụng cụ / Thức uống / Đồ ăn)
+        'category_choices': [c for c in AddonService.CATEGORY_CHOICES if c[0] != 'OTHER'],
         'edit_service': None,
     }
     edit_id = request.GET.get('edit')
@@ -2345,8 +2376,6 @@ def owner_kyc(request):
                 profile.id_card_back = request.FILES['id_card_back']
             if 'business_license' in request.FILES:
                 profile.business_license = request.FILES['business_license']
-            if 'bank_qr_image' in request.FILES:
-                profile.bank_qr_image = request.FILES['bank_qr_image']
             # Chủ sân nộp hồ sơ -> chờ Ban quản trị duyệt (KHÔNG tự duyệt sẵn)
             profile.kyc_status = KYCStatus.KYC_PENDING
             profile.kyc_rejection_reason = ''
@@ -2373,11 +2402,16 @@ def owner_kyc(request):
                 messages.error(request, "Không tìm thấy gói dịch vụ.")
                 return redirect('bookings:owner_kyc')
 
-            # Không tạo trùng đơn chờ duyệt cho cùng một gói: dùng lại đơn cũ
-            # (trước đây mỗi lần bấm "Mua gói" lại sinh thêm một đơn PENDING mới).
-            order = SubscriptionOrder.objects.filter(
+            facility = None
+            facility_id = request.POST.get('facility_id', '').strip()
+            if facility_id:
+                facility = _get_managed_facilities(request.user).filter(id=facility_id).first()
+
+            # Không tạo trùng đơn chờ duyệt cho cùng một gói + cụm sân
+            order_qs = SubscriptionOrder.objects.filter(
                 owner=request.user, plan=plan, status='PENDING'
-            ).order_by('-created_at').first()
+            )
+            order = order_qs.filter(facility=facility).order_by('-created_at').first() if facility else order_qs.filter(facility__isnull=True).order_by('-created_at').first()
             if order:
                 if 'payment_proof' in request.FILES:
                     order.payment_proof = request.FILES['payment_proof']
@@ -2387,7 +2421,7 @@ def owner_kyc(request):
                     f"Bạn đã có đơn chờ duyệt cho gói '{plan.name}' [{order.order_code}]. "
                     "Đã cập nhật biên lai cho đơn đó (nếu có tải lên).",
                 )
-                return redirect('bookings:owner_kyc')
+                return redirect('/bookings/owner/kyc/?view=subscription')
 
             # Mã đơn duy nhất: timestamp + 4 ký tự ngẫu nhiên
             # (trước đây chỉ có timestamp giây nên 2 đơn cùng giây sẽ trùng mã).
@@ -2396,14 +2430,28 @@ def owner_kyc(request):
                 order_code=order_code,
                 owner=request.user,
                 plan=plan,
+                facility=facility,
                 amount=plan.price,
                 status='PENDING',
             )
             if 'payment_proof' in request.FILES:
                 order.payment_proof = request.FILES['payment_proof']
                 order.save(update_fields=['payment_proof'])
-            messages.success(request, f"Đã tạo đơn đăng ký gói '{plan.name}' [{order_code}]. Vui lòng chuyển khoản & tải biên lai.")
-            return redirect('bookings:owner_kyc')
+
+            # Thông báo cho Ban quản trị có đơn cần đối soát biên lai & duyệt gói
+            from users.models import User as _User
+            for admin in _User.objects.filter(is_superuser=True).exclude(pk=request.user.pk):
+                NotificationService.notify(
+                    admin, 'SYSTEM',
+                    "Đơn đăng ký gói duy trì mới cần đối soát",
+                    f"{request.user.get_full_name() or request.user.username} vừa gửi đơn [{order_code}] "
+                    f"gói '{plan.name}' ({int(plan.price):,} đ)"
+                    + (f" cho cụm sân '{facility.name}'." if facility else "."),
+                    "/bookings/admin-panel/?tab=subscriptions",
+                )
+
+            messages.success(request, f"Đã tạo đơn đăng ký gói '{plan.name}' [{order_code}]. Ban quản trị sẽ đối soát biên lai và duyệt gói.")
+            return redirect('/bookings/owner/kyc/?view=subscription')
 
         if action == 'upload_proof':
             # Tải biên lai bổ sung cho một đơn PENDING đã tạo trước đó
@@ -2478,8 +2526,22 @@ def owner_kyc(request):
         plan.vietqr_url = admin_qr
         plan.transfer_memo = memo
 
+    view_mode = request.GET.get('view', '')
+    if view_mode not in ('kyc', 'subscription'):
+        view_mode = ''
+
+    my_facilities = _get_managed_facilities(request.user)
+    requested_facility_id = request.GET.get('facility_id', '')
+    selected_facility = next(
+        (f for f in my_facilities if str(f.id) == requested_facility_id),
+        my_facilities.first(),
+    )
+
     context = {
         'profile': profile,
+        'view_mode': view_mode,
+        'my_facilities': my_facilities,
+        'selected_facility_id': str(selected_facility.id) if selected_facility else '',
         'kyc_status_display': profile.get_kyc_status_display(),
         'kyc_status': profile.kyc_status,
         'plans': plans,

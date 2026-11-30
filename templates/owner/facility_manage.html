@@ -1,10 +1,10 @@
 {% extends 'base_owner.html' %}
 
-{% block title %}Định Vị & Xác Thực Cơ Sở | {{ facility.name }}{% endblock %}
+{% block title %}Chỉnh Sửa Thông Tin Cơ Sở | {{ facility.name }}{% endblock %}
 
 {% block breadcrumb_current %}
 <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 shrink-0"></i>
-<span class="text-emerald-700 font-extrabold truncate">Định Vị & Xác Thực Cơ Sở</span>
+<span class="text-emerald-700 font-extrabold truncate">Chỉnh Sửa Thông Tin Cơ Sở</span>
 {% endblock %}
 
 {% block owner_content %}
@@ -21,15 +21,20 @@
                 <span class="text-xs font-bold text-slate-500">{{ facility.name }}</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                Định Vị & Xác Thực Cơ Sở
+                Chỉnh Sửa Thông Tin Cơ Sở
                 {% if facility.is_verified %}
                 <span class="text-emerald-600 text-base" title="Đã duyệt KYC"><i class="fa-solid fa-circle-check"></i></span>
                 {% endif %}
             </h1>
+            <p class="text-xs text-slate-500 mt-1">Cập nhật thông tin liên hệ, tài khoản nhận tiền VietQR, hình ảnh và định vị GPS của cụm sân.</p>
         </div>
 
         <div class="flex items-center gap-2.5">
-            <a href="{% url 'facilities:owner_court_manage' facility.id %}" 
+            <a href="{% url 'facilities:facility_detail' facility.id %}"
+               class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs uppercase hover:bg-slate-50 transition shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-eye"></i> Xem Trang Công Khai
+            </a>
+            <a href="{% url 'facilities:owner_court_manage' facility.id %}"
                class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs uppercase hover:bg-emerald-700 transition shadow-md flex items-center gap-1.5">
                 <i class="fa-solid fa-cubes-stacked"></i> Sân Thi Đấu & Biểu Giá
             </a>

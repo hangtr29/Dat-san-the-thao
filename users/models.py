@@ -79,6 +79,20 @@ class User(AbstractUser):
         return False
 
     @property
+    def subscription_days_left(self) -> int:
+        """Số ngày còn lại của gói dịch vụ duy trì nền tảng"""
+        if hasattr(self, 'owner_profile') and self.owner_profile:
+            return self.owner_profile.subscription_days_left()
+        return 0
+
+    @property
+    def subscription_expires_at(self):
+        """Thời hạn chính xác của gói dịch vụ duy trì nền tảng"""
+        if hasattr(self, 'owner_profile') and self.owner_profile:
+            return self.owner_profile.subscription_expires_at
+        return None
+
+    @property
     def is_kyc_verified(self) -> bool:
         """Kiểm tra chủ sân đã được xác minh danh tính KYC hay chưa"""
         if hasattr(self, 'owner_profile'):
@@ -124,6 +138,7 @@ class OwnerProfile(models.Model):
 
     # 2. Pháp lý hoạt động (Giấy phép KD / Hợp đồng thuê mặt bằng)
     business_license = models.ImageField(upload_to='kyc/licenses/', null=True, blank=True, verbose_name="Giấy phép KD / Hợp đồng thuê đất")
+    land_document = models.ImageField(upload_to='kyc/licenses/', null=True, blank=True, verbose_name="Giấy tờ đất / Hợp đồng thuê mặt bằng")
 
     # 3. Tài khoản nhận tiền (Đối soát trực tiếp)
     bank_name = models.CharField(max_length=50, blank=True, default='', verbose_name="Tên ngân hàng (VD: MBBank, VCB)")
@@ -230,6 +245,14 @@ class SubscriptionOrder(models.Model):
         on_delete=models.CASCADE,
         related_name='orders',
         verbose_name="Gói dịch vụ"
+    )
+    facility = models.ForeignKey(
+        'facilities.Facility',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='subscription_orders',
+        verbose_name="Cụm sân đăng ký gói"
     )
     amount = models.DecimalField(max_digits=12, decimal_places=0, verbose_name="Số tiền thanh toán (VNĐ)")
     payment_proof = models.ImageField(upload_to='subscription_proofs/', null=True, blank=True, verbose_name="Ảnh biên lai chuyển khoản")

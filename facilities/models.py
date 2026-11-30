@@ -3,12 +3,14 @@ from datetime import time, datetime
 from decimal import Decimal
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from django.utils.text import slugify
 
 class FacilityStatus(models.TextChoices):
-    PENDING_REVIEW = 'PENDING_REVIEW', 'Chờ duyệt hồ sơ'
+    PENDING_REVIEW = 'PENDING_REVIEW', 'Chưa gia hạn'
     ACTIVE = 'ACTIVE', 'Đang hoạt động'
     SUSPENDED = 'SUSPENDED', 'Tạm ngưng hoạt động'
+    REJECTED = 'REJECTED', 'Bị từ chối'
 
 
 class SportCategory(models.Model):
@@ -39,15 +41,34 @@ class SportCategory(models.Model):
     def get_active_facilities(self):
         """Lấy danh sách các cụm sân có phục vụ môn này (đã duyệt & đang hoạt động)"""
         facility_ids = self.courts.filter(is_active=True).values_list('facility_id', flat=True).distinct()
-        return Facility.objects.filter(
-            id__in=facility_ids,
-            active_status=True,
-            status=FacilityStatus.ACTIVE,
-            is_verified=True,
-        )
+        # Dùng chung bộ lọc công khai: duyệt + tích xanh + KYC + gói còn hạn
+        return Facility.objects.published().filter(id__in=facility_ids)
 
     def __str__(self):
         return self.name
+
+
+class FacilityPublishedManager(models.Manager):
+    """
+    Queryset dùng chung cho mọi chỗ hiển thị công khai (trang chủ, bản đồ, API...).
+    Cụm sân chỉ được phép hiện khi:
+      1. Admin đã duyệt & cấp tích xanh (ACTIVE + is_verified + active_status)
+      2. Chủ sân đã được duyệt KYC (KYC_VERIFIED)
+      3. Gói duy trì của chủ sân còn hạn (subscription_expires_at > now)
+    """
+
+    def get_queryset(self):
+        return super().get_queryset()
+
+    def published(self):
+        from users.models import KYCStatus
+        return self.get_queryset().filter(
+            active_status=True,
+            is_verified=True,
+            status=FacilityStatus.ACTIVE,
+            owner__owner_profile__kyc_status=KYCStatus.KYC_VERIFIED,
+            owner__owner_profile__subscription_expires_at__gt=timezone.now(),
+        )
 
 
 class Facility(models.Model):
@@ -55,6 +76,7 @@ class Facility(models.Model):
     Tính đóng gói (Encapsulation): Cụm sân thể thao.
     Đóng gói thông tin tọa độ GPS, tích xanh xác thực KYC, điểm uy tín và tài khoản ngân hàng.
     """
+    objects = FacilityPublishedManager()
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -101,6 +123,9 @@ class Facility(models.Model):
     open_time = models.TimeField(default=time(6, 0), verbose_name="Giờ mở cửa")
     close_time = models.TimeField(default=time(22, 0), verbose_name="Giờ đóng cửa")
     active_status = models.BooleanField(default=True, verbose_name="Đang hoạt động", db_index=True)
+
+    # Lý do Ban quản trị từ chối cụm sân (hiển thị cho chủ sân để chỉnh sửa)
+    rejection_reason = models.TextField(blank=True, default='', verbose_name="Lý do từ chối cụm sân")
 
     # Tọa độ GPS để tính khoảng cách thực tế từ vị trí người dùng
     latitude = models.FloatField(default=10.7769, verbose_name="Vĩ độ (GPS Latitude)")
@@ -445,7 +470,9 @@ class Facility(models.Model):
             return "Đã được duyệt"
         if self.status == FacilityStatus.SUSPENDED:
             return "Đã bị tạm ngưng"
-        return "Đang chờ Ban quản trị duyệt"
+        if self.status == FacilityStatus.REJECTED:
+            return "Đã bị từ chối"
+        return "Chưa gia hạn"
 
     @property
     def approval_badge_color(self) -> str:
@@ -454,6 +481,8 @@ class Facility(models.Model):
             return "bg-emerald-50 text-emerald-700 border-emerald-200"
         if self.status == FacilityStatus.SUSPENDED:
             return "bg-rose-50 text-rose-700 border-rose-200"
+        if self.status == FacilityStatus.REJECTED:
+            return "bg-red-100 text-red-700 border-red-300"
         return "bg-amber-50 text-amber-700 border-amber-200"
 
     def get_surface_types(self) -> list:

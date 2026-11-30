@@ -28,29 +28,118 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="submit_kyc">
 
-                <div class="flex items-start justify-between gap-3 mb-5">
+                <div class="flex items-start justify-between gap-3 mb-4">
                     <div>
-                        <h2 class="text-sm font-black text-[#04331b] flex items-center gap-2">
+                        <h2 class="text-sm sm:text-base font-black text-[#04331b] flex items-center gap-2">
                             <i class="fa-solid fa-user-shield text-[#0b6b3a]"></i>
                             Hồ sơ xác thực danh tính (KYC)
                         </h2>
-                        <p class="text-[11px] text-slate-500 mt-1">
-                            Hồ sơ sẽ được Ban quản trị kiểm tra và duyệt (không tự duyệt sẵn).
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            Theo dõi tiến độ xác minh tài khoản Chủ sân của bạn theo thời gian thực.
                         </p>
                     </div>
-                    <span class="px-3 py-1 rounded-lg text-[11px] font-black whitespace-nowrap
-                                {% if kyc_status == 'KYC_VERIFIED' %}bg-emerald-100 text-emerald-700
-                                {% elif kyc_status == 'KYC_REJECTED' %}bg-rose-100 text-rose-700
-                                {% else %}bg-amber-100 text-amber-700{% endif %}">
-                        {{ kyc_status_display }}
+                    {% if kyc_status == 'KYC_VERIFIED' %}
+                    <span class="px-3 py-1 rounded-full text-[11px] font-black whitespace-nowrap bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-check text-emerald-600"></i> Đã xác minh (Tích xanh)
                     </span>
+                    {% elif kyc_status == 'KYC_REJECTED' %}
+                    <span class="px-3 py-1 rounded-full text-[11px] font-black whitespace-nowrap bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-xmark text-rose-600"></i> Bị từ chối
+                    </span>
+                    {% elif profile.id_card_number or profile.bank_account_number %}
+                    <span class="px-3 py-1 rounded-full text-[11px] font-black whitespace-nowrap bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-hourglass-half text-amber-600 animate-pulse"></i> Đã gửi • Chờ duyệt
+                    </span>
+                    {% else %}
+                    <span class="px-3 py-1 rounded-full text-[11px] font-black whitespace-nowrap bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5">
+                        <i class="fa-regular fa-pen-to-square"></i> Chưa gửi hồ sơ
+                    </span>
+                    {% endif %}
                 </div>
 
-                {% if profile.kyc_rejection_reason %}
-                <div class="mb-4 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-bold">
-                    <i class="fa-solid fa-circle-exclamation mr-1"></i>Lý do bị từ chối: {{ profile.kyc_rejection_reason }}
+                <!-- THANH TIẾN TRÌNH 3 BƯỚC + BANNER TRẠNG THÁI CHI TIẾT -->
+                <div class="mb-5 rounded-2xl p-4 border
+                    {% if kyc_status == 'KYC_VERIFIED' %}bg-emerald-50/80 border-emerald-200
+                    {% elif kyc_status == 'KYC_REJECTED' %}bg-rose-50/80 border-rose-200
+                    {% elif profile.id_card_number or profile.bank_account_number %}bg-amber-50/80 border-amber-200
+                    {% else %}bg-slate-50 border-slate-200{% endif %}">
+
+                    <!-- 3-Step Visual Stepper -->
+                    <div class="grid grid-cols-3 gap-2 mb-3.5 text-center">
+                        <div class="flex flex-col items-center">
+                            <span class="w-6 h-6 rounded-full text-[10px] font-black flex items-center justify-center
+                                {% if profile.id_card_number or profile.bank_account_number or kyc_status == 'KYC_VERIFIED' %}bg-emerald-600 text-white{% else %}bg-slate-800 text-white{% endif %}">
+                                {% if profile.id_card_number or profile.bank_account_number or kyc_status == 'KYC_VERIFIED' %}<i class="fa-solid fa-check"></i>{% else %}1{% endif %}
+                            </span>
+                            <span class="text-[10px] font-extrabold text-slate-700 mt-1">1. Gửi hồ sơ</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="w-6 h-6 rounded-full text-[10px] font-black flex items-center justify-center
+                                {% if kyc_status == 'KYC_VERIFIED' %}bg-emerald-600 text-white
+                                {% elif kyc_status == 'KYC_REJECTED' %}bg-rose-600 text-white
+                                {% elif profile.id_card_number or profile.bank_account_number %}bg-amber-500 text-white animate-pulse
+                                {% else %}bg-slate-200 text-slate-500{% endif %}">
+                                {% if kyc_status == 'KYC_VERIFIED' %}<i class="fa-solid fa-check"></i>
+                                {% elif kyc_status == 'KYC_REJECTED' %}<i class="fa-solid fa-xmark"></i>
+                                {% elif profile.id_card_number or profile.bank_account_number %}<i class="fa-solid fa-hourglass-half"></i>
+                                {% else %}2{% endif %}
+                            </span>
+                            <span class="text-[10px] font-extrabold text-slate-700 mt-1">2. Admin duyệt</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="w-6 h-6 rounded-full text-[10px] font-black flex items-center justify-center
+                                {% if kyc_status == 'KYC_VERIFIED' %}bg-emerald-600 text-white{% else %}bg-slate-200 text-slate-500{% endif %}">
+                                {% if kyc_status == 'KYC_VERIFIED' %}<i class="fa-solid fa-shield-check"></i>{% else %}3{% endif %}
+                            </span>
+                            <span class="text-[10px] font-extrabold text-slate-700 mt-1">3. Cấp Tích Xanh</span>
+                        </div>
+                    </div>
+
+                    <!-- Thông điệp trạng thái rõ ràng -->
+                    {% if kyc_status == 'KYC_VERIFIED' %}
+                    <div class="flex items-start gap-2.5 text-xs text-emerald-900">
+                        <i class="fa-solid fa-circle-check text-emerald-600 mt-0.5 text-sm shrink-0"></i>
+                        <div>
+                            <div class="font-black">Hồ sơ của bạn đã được Ban quản trị duyệt thành công!</div>
+                            <p class="text-[11px] text-emerald-800/90 mt-0.5 leading-relaxed">
+                                Tài khoản đã được cấp <strong>Tích Xanh xác minh</strong>. Bạn có thể vận hành cụm sân và đón khách ngay.
+                            </p>
+                        </div>
+                    </div>
+                    {% elif kyc_status == 'KYC_REJECTED' %}
+                    <div class="flex items-start gap-2.5 text-xs text-rose-900">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-600 mt-0.5 text-sm shrink-0"></i>
+                        <div>
+                            <div class="font-black">Hồ sơ cần chỉnh sửa & gửi lại</div>
+                            {% if profile.kyc_rejection_reason %}
+                            <p class="text-[11px] text-rose-700 font-bold mt-0.5">Lý do: {{ profile.kyc_rejection_reason }}</p>
+                            {% endif %}
+                            <p class="text-[11px] text-rose-800/80 mt-0.5">Vui lòng cập nhật lại thông tin/ảnh rõ nét bên dưới và bấm <strong>Gửi lại hồ sơ xác thực</strong>.</p>
+                        </div>
+                    </div>
+                    {% elif profile.id_card_number or profile.bank_account_number %}
+                    <div class="flex items-start gap-2.5 text-xs text-amber-950">
+                        <i class="fa-solid fa-clock text-amber-600 mt-0.5 text-sm shrink-0"></i>
+                        <div>
+                            <div class="font-black">Bạn ĐÃ GỬI hồ sơ thành công — Đang chờ Admin xét duyệt</div>
+                            <p class="text-[11px] text-amber-900/80 mt-0.5 leading-relaxed">
+                                Gửi lần cuối lúc <strong>{{ profile.updated_at|date:"H:i ngày d/m/Y" }}</strong>.
+                                Bạn không cần gửi lại nữa; chỉ bấm <em>Cập nhật lại hồ sơ</em> bên dưới nếu muốn sửa thông tin hoặc đổi ảnh.
+                            </p>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="flex items-start gap-2.5 text-xs text-slate-700">
+                        <i class="fa-solid fa-circle-info text-sky-600 mt-0.5 text-sm shrink-0"></i>
+                        <div>
+                            <div class="font-black text-slate-900">Bạn chưa gửi hồ sơ xác thực KYC</div>
+                            <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                                Hãy điền số CCCD, thông tin ngân hàng nhận tiền và tải lên 4 ảnh minh chứng bên dưới, sau đó bấm <strong>Gửi hồ sơ xác thực</strong>.
+                            </p>
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
-                {% endif %}
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -155,8 +244,19 @@
                 </div>
 
                 <button type="submit"
-                        class="w-full mt-5 py-3 rounded-xl bg-[#0b6b3a] hover:bg-[#064e2a] text-white font-black text-xs uppercase tracking-wide transition shadow-md">
-                    <i class="fa-solid fa-paper-plane mr-1"></i>Gửi hồ sơ xác thực
+                        class="w-full mt-5 py-3 rounded-xl font-black text-xs uppercase tracking-wide transition shadow-md cursor-pointer
+                        {% if kyc_status == 'KYC_REJECTED' %}bg-rose-600 hover:bg-rose-700 text-white
+                        {% elif profile.id_card_number or profile.bank_account_number %}bg-slate-800 hover:bg-slate-900 text-white
+                        {% else %}bg-[#0b6b3a] hover:bg-[#064e2a] text-white{% endif %}">
+                    {% if kyc_status == 'KYC_VERIFIED' %}
+                        <i class="fa-solid fa-pen-to-square mr-1.5"></i>Cập nhật thông tin hồ sơ (cần duyệt lại)
+                    {% elif kyc_status == 'KYC_REJECTED' %}
+                        <i class="fa-solid fa-rotate-right mr-1.5"></i>Gửi lại hồ sơ xác thực
+                    {% elif profile.id_card_number or profile.bank_account_number %}
+                        <i class="fa-solid fa-pen-to-square mr-1.5"></i>Cập nhật lại hồ sơ đã gửi
+                    {% else %}
+                        <i class="fa-solid fa-paper-plane mr-1.5"></i>Gửi hồ sơ xác thực
+                    {% endif %}
                 </button>
             </form>
         </div>

@@ -264,7 +264,11 @@
                                 <i class="fa-solid fa-map-location-dot w-4 text-center {% if active_menu == 'facility_profile' %}text-white{% else %}text-purple-400{% endif %}"></i>
                                 <span>Định Vị & Xác Thực Cơ Sở</span>
                             </div>
+                            {% if user.is_kyc_verified %}
                             <span class="text-[10px] text-sky-400 font-bold">✓ Tích Xanh</span>
+                            {% else %}
+                            <span class="text-[10px] text-amber-400 font-bold">Chờ KYC</span>
+                            {% endif %}
                         </a>
 
                         <!-- 2.4 Giá dịch vụ thuê vợt & thức uống -->
@@ -400,19 +404,37 @@
                         <span>Quản Trị Viên</span>
                     </span>
                     {% else %}
-                    <!-- Tích xanh xác thực KYC -->
+                    <!-- Trạng thái xác thực KYC thực tế từ Database -->
+                    {% if user.is_kyc_verified %}
                     <span
                         class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-sky-50 text-sky-700 border border-sky-200">
                         <i class="fa-solid fa-circle-check text-sky-600"></i>
                         <span>Tích Xanh</span>
                     </span>
+                    {% else %}
+                    <a href="{% url 'bookings:owner_kyc' %}"
+                        title="Nhấn để hoàn tất hồ sơ xác thực KYC"
+                        class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition">
+                        <i class="fa-solid fa-hourglass-half text-amber-500"></i>
+                        <span>Chưa xác minh KYC</span>
+                    </a>
+                    {% endif %}
 
-                    <!-- Hạn gói duy trì -->
-                    <span
-                        class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <!-- Trạng thái gói duy trì thực tế từ Database -->
+                    {% if user.is_subscription_active %}
+                    <a href="{% url 'bookings:owner_kyc' %}"
+                        class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
                         <i class="fa-solid fa-shield-halved text-emerald-600"></i>
-                        <span>Gói 1 Năm</span>
-                    </span>
+                        <span>Gói hoạt động</span>
+                    </a>
+                    {% else %}
+                    <a href="{% url 'bookings:owner_kyc' %}"
+                        title="Nhấn để kích hoạt dùng thử hoặc mua gói duy trì"
+                        class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
+                        <span>Chưa có gói</span>
+                    </a>
+                    {% endif %}
                     {% endif %}
 
                     <!-- Nút sang trang Khách hàng -->

@@ -189,7 +189,6 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 
 # ---------------------------------------------------------------------------
 # BẢN ĐỒ (Leaflet) - Cấu hình nhà cung cấp tile
@@ -234,6 +233,17 @@ if is_serverless:
     os.makedirs(MEDIA_ROOT, exist_ok=True)
 else:
     MEDIA_ROOT = BASE_DIR / 'media'
+
+# Lưu toàn bộ ảnh upload (KYC, Bill, Avatar, Ảnh sân) vào Database (Neon PostgreSQL / SQLite)
+# để không bao giờ bị mất ảnh (404) khi Vercel chạy nhiều container Serverless.
+STORAGES = {
+    'default': {
+        'BACKEND': 'config.db_storage.DatabaseMediaStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
 
 LOGIN_URL = '/users/login/'
 LOGIN_REDIRECT_URL = '/'

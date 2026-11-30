@@ -282,3 +282,21 @@ class SubscriptionOrder(models.Model):
     def __str__(self):
         return f"[{self.order_code}] {self.owner.username} - {self.plan.name} ({self.get_status_display()})"
 
+
+class UploadedMedia(models.Model):
+    """
+    Lưu trữ file ảnh tải lên (KYC, Bill chuyển khoản, Avatar, Ảnh sân) trực tiếp trong Database
+    (Neon PostgreSQL trên Vercel) để tránh mất ảnh do /tmp/media bị tách giữa các container Serverless.
+    """
+    name = models.CharField(max_length=255, unique=True, db_index=True)
+    content_type = models.CharField(max_length=100, default='image/jpeg')
+    data = models.BinaryField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Tệp ảnh hệ thống (DB Storage)"
+        verbose_name_plural = "Tệp ảnh hệ thống (DB Storage)"
+
+    def __str__(self):
+        return self.name
+

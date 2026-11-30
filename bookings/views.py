@@ -1030,7 +1030,7 @@ def booking_history(request):
     bookings = Booking.objects.filter(customer=request.user).order_by('-created_at')
 
     # Lọc theo trạng thái
-    status_filter = request.GET.get('status', 'ALL')
+    status_filter = request.GET.get('status') or 'ALL'
     if status_filter != 'ALL' and status_filter in BookingStatus.values:
         bookings = bookings.filter(status=status_filter)
 
@@ -1273,7 +1273,7 @@ def owner_dashboard(request):
 
     my_facilities = _get_managed_facilities(request.user)
     facility_id = request.GET.get('facility_id', '')
-    status_filter = request.GET.get('status', 'ALL')
+    status_filter = request.GET.get('status') or 'ALL'
     date_from = request.GET.get('date_from', '')
     date_to = request.GET.get('date_to', '')
     # Tìm kiếm đơn theo mã đơn hoặc số điện thoại khách

@@ -392,13 +392,13 @@
 
             <div>
                 <label class="block text-[11px] font-bold text-slate-500 mb-1">Trạng Thái Đơn:</label>
-                <select name="status"
+                <select name="status" onchange="this.form.submit()"
                     class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>Tất cả trạng thái</option>
                     <option value="WAITING_APPROVAL" {% if status_filter == 'WAITING_APPROVAL' %}selected{% endif %}>Chờ duyệt bill ({{ pending_count }})</option>
                     <option value="NEEDS_REUPLOAD" {% if status_filter == 'NEEDS_REUPLOAD' %}selected{% endif %}>Khách cần tải lại bill</option>
                     <option value="CONFIRMED" {% if status_filter == 'CONFIRMED' %}selected{% endif %}>Đã duyệt thành công ({{ confirmed_count }})</option>
                     <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Đã từ chối</option>
-                    <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>Tất cả trạng thái</option>
                 </select>
             </div>
 

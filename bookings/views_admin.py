@@ -40,18 +40,35 @@ def admin_platform_hub(request):
         next_tab = request.POST.get('tab', tab)
 
         if action == 'approve_facility' and target_id:
+            from bookings.services_extras import NotificationService
             fac = get_object_or_404(Facility, id=target_id)
             fac.status = FacilityStatus.ACTIVE
             fac.is_verified = True
             fac.active_status = True
             fac.save(update_fields=['status', 'is_verified', 'active_status'])
+            if fac.owner:
+                NotificationService.notify(
+                    fac.owner, 'SYSTEM',
+                    f"Cụm sân '{fac.name}' đã được duyệt",
+                    "Cụm sân của bạn đã được Ban quản trị phê duyệt và cấp tích xanh xác thực. "
+                    "Cụm sân hiện đã hiển thị công khai cho khách hàng đặt sân.",
+                    "/facilities/owner/register/",
+                )
             messages.success(request, f"Đã duyệt & cấp Tích Xanh cho cụm sân '{fac.name}'.")
 
         elif action == 'suspend_facility' and target_id:
+            from bookings.services_extras import NotificationService
             fac = get_object_or_404(Facility, id=target_id)
             fac.status = FacilityStatus.SUSPENDED
             fac.active_status = False
             fac.save(update_fields=['status', 'active_status'])
+            if fac.owner:
+                NotificationService.notify(
+                    fac.owner, 'SYSTEM',
+                    f"Cụm sân '{fac.name}' đã bị tạm ngưng",
+                    "Ban quản trị đã tạm ngưng hiển thị cụm sân của bạn. Vui lòng liên hệ hỗ trợ để kiểm tra lại hồ sơ.",
+                    "/facilities/owner/register/",
+                )
             messages.warning(request, f"Đã tạm ngưng hoạt động cụm sân '{fac.name}'.")
 
         elif action == 'approve_kyc' and target_id:
@@ -164,22 +181,138 @@ def admin_platform_hub(request):
         return redirect(f"/bookings/admin-panel/?tab={next_tab}")
 
     # Nạp dữ liệu cho các tab
-    all_facilities = Facility.objects.select_related('owner').order_by('-created_at', 'name')
+    all_facilities_qs = (
+        Facility.objects
+        .select_related('owner', 'owner__owner_profile')
+        .prefetch_related('courts__category', 'pricing_rules')
+        .order_by('-created_at', 'name')
+    )
+    all_facilities = list(all_facilities_qs)
     all_kycs = OwnerProfile.objects.select_related('user').order_by('-updated_at')
     all_subs = SubscriptionOrder.objects.select_related('owner', 'plan').order_by('-created_at')
     all_coupons = Coupon.objects.all().order_by('-is_active', 'code')
+
+    def _safe_file_url(field):
+        if not field:
+            return ''
+        try:
+            return field.url
+        except Exception:
+            return ''
+
+    facility_details_map = {}
+    for fac in all_facilities:
+        owner = fac.owner
+        try:
+            profile = owner.owner_profile if owner else None
+        except OwnerProfile.DoesNotExist:
+            profile = None
+
+        courts_list = list(fac.courts.all())
+        pricing_rules = list(fac.pricing_rules.all())
+
+        # Gắn thuộc tính phụ cho bảng tóm tắt để tránh N+1 query trong template
+        fac.owner_profile_safe = profile
+        fac.courts_count_cached = len(courts_list)
+        fac.cover_url_cached = fac.get_cover_image_url()
+
+        # Rút gọn biểu giá theo khung giờ (gom các thứ có cùng khung giờ & giá)
+        seen_ranges = {}
+        for rule in pricing_rules:
+            key = (rule.start_time.strftime('%H:%M'), rule.end_time.strftime('%H:%M'), int(rule.price_per_hour))
+            if key not in seen_ranges:
+                seen_ranges[key] = {
+                    'start': key[0],
+                    'end': key[1],
+                    'price': key[2],
+                }
+        pricing_summary = sorted(seen_ranges.values(), key=lambda r: (r['start'], r['price']))
+
+        kyc_docs = []
+        if profile:
+            for doc_label, doc_field in [
+                ('CCCD mặt trước', profile.id_card_front),
+                ('CCCD mặt sau', profile.id_card_back),
+                ('Giấy phép KD / HĐ mặt bằng', profile.business_license),
+                ('Mã QR ngân hàng KYC', profile.bank_qr_image),
+            ]:
+                doc_url = _safe_file_url(doc_field)
+                if doc_url:
+                    kyc_docs.append({'label': doc_label, 'url': doc_url})
+
+        highlights_list = [h.strip() for h in (fac.highlights or '').split('|') if h.strip()]
+
+        facility_details_map[str(fac.id)] = {
+            'id': str(fac.id),
+            'name': fac.name,
+            'address': fac.address,
+            'hotline': fac.get_display_hotline() or 'Chưa cập nhật',
+            'status': fac.status,
+            'status_label': fac.get_status_display(),
+            'is_verified': fac.is_verified,
+            'cover_url': fac.cover_url_cached,
+            'has_uploaded_image': bool(fac.image),
+            'open_time': fac.open_time.strftime('%H:%M') if fac.open_time else '06:00',
+            'close_time': fac.close_time.strftime('%H:%M') if fac.close_time else '22:00',
+            'latitude': fac.latitude,
+            'longitude': fac.longitude,
+            'maps_url': f"https://www.google.com/maps?q={fac.latitude},{fac.longitude}",
+            'description': fac.description or '',
+            'highlights': highlights_list,
+            'created_at': timezone.localtime(fac.created_at).strftime('%d/%m/%Y %H:%M') if fac.created_at else '',
+            'bank_name': fac.bank_name or '',
+            'bank_account_no': fac.bank_account_no or '',
+            'bank_account_name': fac.bank_account_name or '',
+            'courts_count': len(courts_list),
+            'courts': [
+                {
+                    'name': c.court_name,
+                    'category': c.category.name if c.category else '',
+                    'area': c.court_area or '',
+                    'surface': c.surface_type or '',
+                    'is_active': c.is_active,
+                }
+                for c in courts_list
+            ],
+            'pricing_summary': pricing_summary,
+            'owner': {
+                'username': owner.username if owner else 'Chưa gán',
+                'full_name': (owner.get_full_name() or owner.username) if owner else 'Chưa gán',
+                'phone': getattr(owner, 'phone', '') or 'Chưa cập nhật',
+                'email': getattr(owner, 'email', '') or 'Chưa cập nhật',
+                'date_joined': timezone.localtime(owner.date_joined).strftime('%d/%m/%Y') if (owner and owner.date_joined) else '',
+                'has_profile': bool(profile),
+                'kyc_status': profile.kyc_status if profile else 'NONE',
+                'kyc_status_label': profile.get_kyc_status_display() if profile else 'Chưa nộp hồ sơ KYC',
+                'kyc_rejection_reason': (profile.kyc_rejection_reason or '') if profile else '',
+                'id_card_number': (profile.id_card_number or 'Chưa cập nhật') if profile else 'Chưa cập nhật',
+                'bank_name': (profile.bank_name or '') if profile else '',
+                'bank_account_number': (profile.bank_account_number or '') if profile else '',
+                'bank_account_holder': (profile.bank_account_holder or '') if profile else '',
+                'sub_active': profile.is_subscription_active() if profile else False,
+                'sub_expires_at': (
+                    timezone.localtime(profile.subscription_expires_at).strftime('%d/%m/%Y')
+                    if (profile and profile.subscription_expires_at) else ''
+                ),
+                'sub_days_left': profile.subscription_days_left() if profile else 0,
+                'kyc_docs': kyc_docs,
+            },
+        }
+
+    pending_facilities_count = sum(1 for f in all_facilities if f.status == FacilityStatus.PENDING_REVIEW)
 
     context = {
         'active_menu': f'admin_{tab}',
         'admin_tab': tab,
         'my_facilities': all_facilities,
         'facilities_list': all_facilities,
+        'facility_details_map': facility_details_map,
         'kyc_list': all_kycs,
         'sub_orders': all_subs,
         'coupons_list': all_coupons,
         'stats': {
-            'total_facilities': all_facilities.count(),
-            'pending_facilities': all_facilities.filter(status=FacilityStatus.PENDING_REVIEW).count(),
+            'total_facilities': len(all_facilities),
+            'pending_facilities': pending_facilities_count,
             'total_kyc': all_kycs.count(),
             'pending_kyc': all_kycs.filter(kyc_status=KYCStatus.KYC_PENDING).count(),
             'pending_subs': all_subs.filter(status=SubscriptionOrderStatus.PENDING).count(),

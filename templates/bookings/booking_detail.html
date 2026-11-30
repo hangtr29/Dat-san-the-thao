@@ -93,7 +93,7 @@ selection:bg-amber-400 selection:text-slate-900 font-['Nunito',sans-serif]{% end
                         </h2>
                         <p id="status-desc" class="text-xs sm:text-sm text-white/90 font-semibold mt-1">
                             {% if status_code == 'CONFIRMED' %}
-                            Chủ sân đã xác nhận nhận đủ tiền. Lịch thi đấu đã được chốt chính thức!
+                            Chủ sân đã xác nhận nhận đủ tiền. Lịch đặt sân đã được chốt chính thức!
                             {% elif status_code == 'NEEDS_REUPLOAD' %}
                             Bill bị từ chối: {{ reject_reason|default:"Bill chuyển khoản không hợp lệ" }}. Bạn có thể tải lại bill bên dưới mà không cần đặt lại từ đầu.
                             {% elif status_code == 'REJECTED' %}
@@ -167,7 +167,7 @@ selection:bg-amber-400 selection:text-slate-900 font-['Nunito',sans-serif]{% end
                     <div class="flex justify-between items-center pb-3 border-b border-emerald-800/50">
                         <div class="flex items-center gap-2 text-[#facc15] font-black text-sm sm:text-base">
                             <i class="fa-solid fa-ticket"></i>
-                            <span>Thông Tin Lịch Thi Đấu</span>
+                            <span>Thông Tin Lịch Đặt Sân</span>
                         </div>
                         <span class="text-xs text-emerald-300 font-semibold">{{ created_at_formatted }}</span>
                     </div>
@@ -673,7 +673,7 @@ selection:bg-amber-400 selection:text-slate-900 font-['Nunito',sans-serif]{% end
         banner.className = "rounded-2xl p-5 sm:p-6 shadow-xl border transition-all duration-300 bg-gradient-to-r from-emerald-600 to-teal-600 border-emerald-400/50";
         iconBox.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-200"></i>';
         title.innerText = "Đã xác nhận đặt sân thành công!";
-        desc.innerText = "🎉 Chúc mừng bạn! Chủ sân đã nhận đủ tiền và chốt lịch thi đấu. Hẹn gặp bạn tại sân đúng giờ nhé!";
+        desc.innerText = "🎉 Chúc mừng bạn! Chủ sân đã nhận đủ tiền và chốt lịch đặt sân. Hẹn gặp bạn tại sân đúng giờ nhé!";
         if (liveDot) liveDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-200 inline-block";
 
         if (step3Circle) {

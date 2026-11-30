@@ -44,33 +44,6 @@
             </button>
         </form>
 
-        <!-- HỘP TRỢ GIÚP ĐĂNG NHẬP NHANH TÀI KHOẢN CHỦ SÂN TEST -->
-        <div class="mt-5 p-3.5 bg-amber-50/80 border border-amber-200/90 rounded-2xl">
-            <div class="flex items-center justify-between mb-1.5">
-                <span class="text-xs font-black text-amber-900 flex items-center gap-1.5">
-                    <i class="fa-solid fa-store text-amber-600"></i> Tài khoản Chủ Sân (Test):
-                </span>
-                <button type="button" onclick="quickFillOwner()"
-                    class="text-[11px] font-bold text-emerald-700 bg-white hover:bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-300 transition cursor-pointer">
-                    ⚡ Điền tự động
-                </button>
-            </div>
-            <div class="text-[11px] text-slate-600 space-y-0.5 font-medium">
-                <div>Tài khoản: <code class="font-bold text-slate-800 bg-amber-100/60 px-1 rounded">chusan</code></div>
-                <div>Mật khẩu: <code class="font-bold text-slate-800 bg-amber-100/60 px-1 rounded">chusan123</code>
-                </div>
-            </div>
-        </div>
-
-        <script>
-            function quickFillOwner() {
-                const u = document.querySelector('input[name="username"]');
-                const p = document.querySelector('input[name="password"]');
-                if (u) u.value = 'chusan';
-                if (p) p.value = 'chusan123';
-            }
-        </script>
-
         <div class="mt-6 pt-6 border-t border-slate-100 text-center text-sm text-slate-600">
             Chưa có tài khoản?
             <a href="{% url 'users:register' %}" class="font-bold text-emerald-600 hover:text-emerald-700">Đăng ký

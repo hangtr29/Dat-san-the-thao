@@ -134,8 +134,18 @@ elif is_serverless and has_external_db:
     try:
         application = get_wsgi_application()
         from django.db import connection
-        if 'facilities_facility' not in connection.introspection.table_names():
+        from django.db.migrations.executor import MigrationExecutor
+        from django.core.management import call_command
+
+        existing_tables = connection.introspection.table_names()
+        if 'facilities_facility' not in existing_tables:
             _bootstrap_serverless_db()
+        else:
+            # Tự động áp dụng bất kỳ migration mới nào (VD: users.0004_ownerprofile_trial_used) trên Neon DB
+            executor = MigrationExecutor(connection)
+            plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
+            if plan:
+                call_command('migrate', '--noinput', verbosity=0)
     except Exception:
         import traceback
         traceback.print_exc()

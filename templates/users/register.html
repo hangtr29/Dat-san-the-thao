@@ -32,9 +32,9 @@
                                peer-checked:border-emerald-600 peer-checked:bg-emerald-50/50 peer-checked:shadow-lg peer-checked:shadow-emerald-600/10
                                hover:border-slate-300 peer-focus-visible:ring-4 peer-focus-visible:ring-emerald-500/25">
                         <!-- Badge đã chọn -->
-                        <span
-                            class="absolute top-3.5 right-3.5 w-5 h-5 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center transition-all peer-checked:border-emerald-600">
-                            <i class="fa-solid fa-check text-[9px] text-emerald-600 opacity-0 transition-opacity peer-checked:opacity-100"></i>
+                        <span id="customerCheckBadge"
+                            class="absolute top-3.5 right-3.5 w-6 h-6 rounded-full border-2 border-emerald-600 bg-emerald-600 text-white flex items-center justify-center shadow-sm transition-all">
+                            <i class="fa-solid fa-check text-[11px]"></i>
                         </span>
 
                         <div
@@ -64,9 +64,9 @@
                                peer-checked:border-[#0b6b3a] peer-checked:bg-emerald-50/50 peer-checked:shadow-lg peer-checked:shadow-emerald-600/10
                                hover:border-slate-300 peer-focus-visible:ring-4 peer-focus-visible:ring-emerald-500/25">
                         <!-- Badge đã chọn -->
-                        <span
-                            class="absolute top-3.5 right-3.5 w-5 h-5 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center transition-all peer-checked:border-[#0b6b3a]">
-                            <i class="fa-solid fa-check text-[9px] text-emerald-600 opacity-0 transition-opacity peer-checked:opacity-100"></i>
+                        <span id="ownerCheckBadge"
+                            class="absolute top-3.5 right-3.5 w-6 h-6 rounded-full border-2 border-slate-300 bg-white text-white flex items-center justify-center transition-all">
+                            <i class="fa-solid fa-check text-[11px] opacity-0 transition-opacity"></i>
                         </span>
 
                         <div
@@ -188,10 +188,26 @@
             ownerRadio.checked = true;
         }
 
+        function setCheckBadge(badgeEl, selected) {
+            if (!badgeEl) return;
+            const icon = badgeEl.querySelector('i');
+            if (selected) {
+                badgeEl.classList.remove('border-slate-300', 'bg-white');
+                badgeEl.classList.add('border-emerald-600', 'bg-emerald-600', 'shadow-sm');
+                if (icon) icon.classList.remove('opacity-0');
+            } else {
+                badgeEl.classList.remove('border-emerald-600', 'bg-emerald-600', 'shadow-sm');
+                badgeEl.classList.add('border-slate-300', 'bg-white');
+                if (icon) icon.classList.add('opacity-0');
+            }
+        }
+
         function sync() {
             const isOwner = !!(ownerRadio && ownerRadio.checked);
             if (ownerHint) ownerHint.classList.toggle('hidden', !isOwner);
             if (roleHidden) roleHidden.value = isOwner ? 'OWNER' : 'CUSTOMER';
+            setCheckBadge(document.getElementById('ownerCheckBadge'), isOwner);
+            setCheckBadge(document.getElementById('customerCheckBadge'), !isOwner);
         }
 
         if (ownerRadio) ownerRadio.addEventListener('change', sync);

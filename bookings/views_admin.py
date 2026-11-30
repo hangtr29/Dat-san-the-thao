@@ -55,18 +55,55 @@ def admin_platform_hub(request):
             messages.warning(request, f"Đã tạm ngưng hoạt động cụm sân '{fac.name}'.")
 
         elif action == 'approve_kyc' and target_id:
+            # Đồng bộ với users/admin.py approve_kyc_selected: duyệt KYC thì
+            # tự động kích hoạt các cụm sân đang chờ duyệt của chủ sân đó
+            # (trước đây Hub chỉ đổi trạng thái KYC, cụm sân vẫn kẹt ở
+            # PENDING_REVIEW và chủ sân phải chờ thêm một lần duyệt nữa).
+            from bookings.services_extras import NotificationService
             profile = get_object_or_404(OwnerProfile, id=target_id)
             profile.kyc_status = KYCStatus.KYC_VERIFIED
             profile.kyc_rejection_reason = ''
             profile.save(update_fields=['kyc_status', 'kyc_rejection_reason'])
-            messages.success(request, f"Đã duyệt hồ sơ KYC cho chủ sân '{profile.user.username}'.")
+            NotificationService.notify(
+                profile.user, 'SYSTEM',
+                "Hồ sơ xác thực KYC của bạn đã được duyệt",
+                "Bạn đã được cấp tích xanh xác minh. Hồ sơ của bạn đã được Ban quản trị chấp thuận.",
+                "/bookings/owner/kyc/",
+            )
+            auto_activated = 0
+            for facility in Facility.objects.filter(
+                owner=profile.user, status=FacilityStatus.PENDING_REVIEW
+            ):
+                facility.is_verified = True
+                facility.status = FacilityStatus.ACTIVE
+                facility.active_status = True
+                facility.save(update_fields=['is_verified', 'status', 'active_status', 'updated_at'])
+                NotificationService.notify(
+                    profile.user, 'SYSTEM',
+                    f"Cụm sân '{facility.name}' đã được duyệt",
+                    "Cụm sân của bạn đã được Ban quản trị phê duyệt và cấp tích xanh KYC. "
+                    "Cụm sân hiện đã hiển thị công khai cho khách hàng đặt sân.",
+                    "/bookings/dashboard/",
+                )
+                auto_activated += 1
+            msg = f"Đã duyệt hồ sơ KYC cho chủ sân '{profile.user.username}'."
+            if auto_activated:
+                msg += f" Đồng thời kích hoạt {auto_activated} cụm sân đang chờ duyệt."
+            messages.success(request, msg)
 
         elif action == 'reject_kyc' and target_id:
+            from bookings.services_extras import NotificationService
             profile = get_object_or_404(OwnerProfile, id=target_id)
             reason = request.POST.get('reason', '').strip() or 'Hồ sơ chưa đầy đủ giấy tờ hợp lệ.'
             profile.kyc_status = KYCStatus.KYC_REJECTED
             profile.kyc_rejection_reason = reason
             profile.save(update_fields=['kyc_status', 'kyc_rejection_reason'])
+            NotificationService.notify(
+                profile.user, 'SYSTEM',
+                "Hồ sơ xác thực KYC của bạn bị từ chối",
+                f"Lý do: {reason}",
+                "/bookings/owner/kyc/",
+            )
             messages.warning(request, f"Đã từ chối hồ sơ KYC của '{profile.user.username}'.")
 
         elif action == 'approve_subscription' and target_id:

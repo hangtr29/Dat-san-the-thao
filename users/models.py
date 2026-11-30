@@ -142,6 +142,7 @@ class OwnerProfile(models.Model):
 
     # 5. Quản lý gói phí dịch vụ duy trì
     subscription_expires_at = models.DateTimeField(null=True, blank=True, verbose_name="Thời hạn gói dịch vụ duy trì")
+    trial_used = models.BooleanField(default=False, verbose_name="Đã dùng gói dùng thử 7 ngày")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Ngày đăng ký")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Cập nhật lần cuối")
 
@@ -156,6 +157,16 @@ class OwnerProfile(models.Model):
         if not self.subscription_expires_at:
             return False
         return self.subscription_expires_at > timezone.now()
+
+    def subscription_days_left(self) -> int:
+        """Số ngày còn lại của gói duy trì (làm tròn lên, 0 nếu đã hết hạn / chưa có gói)."""
+        if not self.subscription_expires_at:
+            return 0
+        seconds = (self.subscription_expires_at - timezone.now()).total_seconds()
+        if seconds <= 0:
+            return 0
+        import math
+        return math.ceil(seconds / 86400)
 
     def is_kyc_approved(self) -> bool:
         """Kiểm tra đã được Ban quản trị duyệt KYC hay chưa"""

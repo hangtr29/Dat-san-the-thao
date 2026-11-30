@@ -169,6 +169,7 @@
                         <tr class="border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
                             <th class="py-3 pr-4">Tài Khoản Chủ Sân</th>
                             <th class="py-3 px-4">CCCD / Ngân Hàng</th>
+                            <th class="py-3 px-4">Giấy Tờ Đối Chiếu</th>
                             <th class="py-3 px-4">Hạn Gói Duy Trì</th>
                             <th class="py-3 px-4">Trạng Thái KYC</th>
                             <th class="py-3 pl-4 text-right">Thao Tác</th>
@@ -184,6 +185,33 @@
                             <td class="py-3.5 px-4 text-slate-700">
                                 <div>CCCD: <strong>{{ p.id_card_number|default:"Chưa cập nhật" }}</strong></div>
                                 <div class="text-[11px] text-slate-500">{{ p.bank_name }} — {{ p.bank_account_number }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    {% if p.id_card_front %}
+                                    <a href="{{ p.id_card_front.url }}" target="_blank" title="CCCD mặt trước">
+                                        <img src="{{ p.id_card_front.url }}" alt="CCCD mặt trước" class="w-12 h-12 object-cover rounded-lg border border-slate-200 hover:ring-2 hover:ring-sky-400">
+                                    </a>
+                                    {% endif %}
+                                    {% if p.id_card_back %}
+                                    <a href="{{ p.id_card_back.url }}" target="_blank" title="CCCD mặt sau">
+                                        <img src="{{ p.id_card_back.url }}" alt="CCCD mặt sau" class="w-12 h-12 object-cover rounded-lg border border-slate-200 hover:ring-2 hover:ring-sky-400">
+                                    </a>
+                                    {% endif %}
+                                    {% if p.business_license %}
+                                    <a href="{{ p.business_license.url }}" target="_blank" title="Giấy phép KD / HĐ thuê mặt bằng">
+                                        <img src="{{ p.business_license.url }}" alt="Giấy phép KD" class="w-12 h-12 object-cover rounded-lg border border-slate-200 hover:ring-2 hover:ring-sky-400">
+                                    </a>
+                                    {% endif %}
+                                    {% if p.bank_qr_image %}
+                                    <a href="{{ p.bank_qr_image.url }}" target="_blank" title="Mã VietQR ngân hàng của chủ sân">
+                                        <img src="{{ p.bank_qr_image.url }}" alt="VietQR ngân hàng" class="w-12 h-12 object-cover rounded-lg border border-slate-200 hover:ring-2 hover:ring-sky-400">
+                                    </a>
+                                    {% endif %}
+                                    {% if not p.id_card_front and not p.id_card_back and not p.business_license and not p.bank_qr_image %}
+                                    <span class="text-[11px] text-slate-400 font-semibold">Chưa tải giấy tờ</span>
+                                    {% endif %}
+                                </div>
                             </td>
                             <td class="py-3.5 px-4 font-semibold text-slate-700">
                                 {% if p.subscription_expires_at %}
@@ -202,10 +230,13 @@
                                 {% endif %}
                             </td>
                             <td class="py-3.5 pl-4 text-right whitespace-nowrap">
-                                <form method="post" class="inline-flex gap-1.5">
+                                <form method="post" class="inline-flex flex-col items-end gap-1.5">
                                     {% csrf_token %}
                                     <input type="hidden" name="tab" value="kyc">
                                     <input type="hidden" name="target_id" value="{{ p.id }}">
+                                    <input type="text" name="reason" placeholder="Lý do từ chối (nếu từ chối)…"
+                                           class="w-48 px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-semibold text-slate-700">
+                                    <span class="inline-flex gap-1.5">
                                     {% if p.kyc_status != 'KYC_VERIFIED' %}
                                     <button type="submit" name="action" value="approve_kyc"
                                             class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">
@@ -218,11 +249,12 @@
                                         Từ chối
                                     </button>
                                     {% endif %}
+                                    </span>
                                 </form>
                             </td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="5" class="py-10 text-center text-slate-400 font-semibold">Chưa có hồ sơ KYC nào.</td></tr>
+                        <tr><td colspan="6" class="py-10 text-center text-slate-400 font-semibold">Chưa có hồ sơ KYC nào.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -237,6 +269,7 @@
                             <th class="py-3 pr-4">Mã Đơn</th>
                             <th class="py-3 px-4">Chủ Sân & Gói</th>
                             <th class="py-3 px-4">Số Tiền</th>
+                            <th class="py-3 px-4">Biên Lai</th>
                             <th class="py-3 px-4">Trạng Thái</th>
                             <th class="py-3 pl-4 text-right">Thao Tác</th>
                         </tr>
@@ -250,6 +283,16 @@
                                 <div class="text-[11px] text-slate-500">{{ o.plan.name }} ({{ o.plan.duration_days }} ngày)</div>
                             </td>
                             <td class="py-3.5 px-4 font-black text-emerald-700">{{ o.amount|floatformat:0 }} đ</td>
+                            <td class="py-3.5 px-4">
+                                {% if o.payment_proof %}
+                                <a href="{{ o.payment_proof.url }}" target="_blank" title="Xem biên lai gốc">
+                                    <img src="{{ o.payment_proof.url }}" alt="Biên lai {{ o.order_code }}"
+                                         class="w-14 h-14 object-cover rounded-lg border border-slate-200 hover:ring-2 hover:ring-amber-400">
+                                </a>
+                                {% else %}
+                                <span class="text-[11px] text-slate-400 font-semibold">Chưa có ảnh</span>
+                                {% endif %}
+                            </td>
                             <td class="py-3.5 px-4">
                                 {% if o.status == 'APPROVED' %}
                                 <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Đã duyệt</span>
@@ -281,7 +324,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5" class="py-12 text-center">
+                            <td colspan="6" class="py-12 text-center">
                                 <i class="fa-solid fa-crown text-3xl text-slate-300 mb-2 block"></i>
                                 <div class="text-sm font-bold text-slate-600">Hiện chưa có đơn đăng ký gói duy trì nào chờ duyệt</div>
                                 <p class="text-xs text-slate-400 mt-1">Khi Chủ sân gửi yêu cầu gia hạn gói duy trì, đơn sẽ xuất hiện ngay tại đây để bạn duyệt 1 chạm.</p>

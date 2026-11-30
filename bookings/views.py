@@ -1172,6 +1172,86 @@ def _get_managed_facilities(user):
     return Facility.objects.filter(owner=user).order_by('name')
 
 
+def _get_onboarding_steps(user, my_facilities):
+    """
+    Tính 4 bước onboarding của chủ sân mới từ TRẠNG THÁI THẬT trong DB
+    (không hard-code): KYC, cụm sân + sân con, gói duy trì, sẵn sàng đón khách.
+    Mỗi bước trả về: number, title, desc, state ('done' | 'current' | 'locked'),
+    action_url, action_label. Chỉ tính cho tài khoản Chủ sân (ADMIN xem
+    dashboard giám sát thì không có onboarding).
+    """
+    from django.urls import reverse
+    from users.models import OwnerProfile, KYCStatus
+
+    if not getattr(user, 'is_owner', lambda: False)():
+        return [], True
+
+    profile = OwnerProfile.objects.filter(user=user).first()
+    kyc_done = bool(profile and profile.kyc_status == KYCStatus.KYC_VERIFIED)
+    kyc_submitted = bool(
+        profile
+        and (profile.id_card_number or profile.id_card_front
+             or profile.id_card_back or profile.business_license)
+        and profile.kyc_status in (KYCStatus.KYC_PENDING, KYCStatus.KYC_REJECTED)
+    )
+    has_facility = my_facilities.exists()
+    has_court = (
+        Court.objects.filter(facility__in=my_facilities, is_active=True).exists()
+        if has_facility else False
+    )
+    sub_active = bool(profile and profile.is_subscription_active())
+    published = my_facilities.filter(
+        status=FacilityStatus.ACTIVE, is_verified=True, active_status=True
+    ).exists()
+    ready = bool(kyc_done and has_facility and has_court and sub_active and published)
+
+    kyc_url = reverse('bookings:owner_kyc')
+    register_url = reverse('facilities:owner_facility_register')
+    calendar_url = reverse('bookings:owner_calendar')
+    first_facility = my_facilities.first()
+    courts_url = (
+        reverse('facilities:owner_court_manage', kwargs={'facility_id': first_facility.id})
+        if first_facility else register_url
+    )
+
+    steps = [
+        {
+            'number': 1,
+            'title': 'Hoàn thiện hồ sơ KYC & tài khoản ngân hàng',
+            'desc': 'Gửi ảnh CCCD 2 mặt, giấy phép kinh doanh và tài khoản ngân hàng nhận cọc để Admin cấp tích xanh.',
+            'state': 'done' if kyc_done else 'current',
+            'action_url': kyc_url,
+            'action_label': 'Nộp hồ sơ KYC' if not kyc_submitted else 'Xem lại hồ sơ KYC',
+        },
+        {
+            'number': 2,
+            'title': 'Tạo cụm sân đầu tiên & thêm sân con',
+            'desc': 'Đăng ký cụm sân (Cầu lông / Pickleball / Bóng bàn), hệ thống tự tạo sân con, bảng giá và khung giờ.',
+            'state': 'done' if (has_facility and has_court) else ('current' if kyc_done else 'locked'),
+            'action_url': courts_url if has_facility else register_url,
+            'action_label': 'Quản lý sân con' if has_facility else 'Đăng ký cụm sân',
+        },
+        {
+            'number': 3,
+            'title': 'Thanh toán gói duy trì hoặc kích hoạt dùng thử',
+            'desc': 'Chuyển khoản theo VietQR của Admin rồi tải biên lai, hoặc dùng thử 7 ngày miễn phí (1 lần duy nhất), chờ Admin duyệt.',
+            'state': 'done' if sub_active else ('current' if has_facility else 'locked'),
+            'action_url': kyc_url,
+            'action_label': 'Xem gói duy trì',
+        },
+        {
+            'number': 4,
+            'title': 'Sẵn sàng đón khách',
+            'desc': 'Cụm sân đã hiển thị công khai. Xem lịch đặt sân theo ngày/tuần và duyệt ảnh chuyển khoản của khách.',
+            'state': 'done' if ready else ('current' if (kyc_done and has_facility and sub_active) else 'locked'),
+            'action_url': calendar_url,
+            'action_label': 'Xem lịch đặt sân',
+        },
+    ]
+    complete = all(s['state'] == 'done' for s in steps)
+    return steps, complete
+
+
 @login_required
 def owner_dashboard(request):
     """
@@ -1287,6 +1367,9 @@ def owner_dashboard(request):
 
     current_facility_id = facility_id or (str(config_facility.id) if config_facility else '')
 
+    # Onboarding 4 bước cho chủ sân mới (tính từ trạng thái thật trong DB)
+    onboarding_steps, onboarding_complete = _get_onboarding_steps(request.user, my_facilities)
+
     # Phân trang danh sách đơn (15 đơn / trang)
     from django.core.paginator import Paginator
     bookings_list = list(bookings_qs)
@@ -1318,6 +1401,9 @@ def owner_dashboard(request):
         'revenue_filtered_str': f"{int(revenue_filtered):,} đ".replace(',', '.'),
         'daily_labels_json': daily_labels,
         'daily_revenues_json': daily_revenues,
+        'onboarding_steps': onboarding_steps,
+        'onboarding_complete': onboarding_complete,
+        'onboarding_done_count': sum(1 for s in onboarding_steps if s['state'] == 'done'),
     }
     return render(request, 'bookings/owner_dashboard.html', context)
 
@@ -2224,8 +2310,26 @@ def owner_kyc(request):
                 messages.error(request, "Không tìm thấy gói dịch vụ.")
                 return redirect('bookings:owner_kyc')
 
-            order_code = f"SUB{tz.now().strftime('%Y%m%d%H%M%S')}"
-            SubscriptionOrder.objects.create(
+            # Không tạo trùng đơn chờ duyệt cho cùng một gói: dùng lại đơn cũ
+            # (trước đây mỗi lần bấm "Mua gói" lại sinh thêm một đơn PENDING mới).
+            order = SubscriptionOrder.objects.filter(
+                owner=request.user, plan=plan, status='PENDING'
+            ).order_by('-created_at').first()
+            if order:
+                if 'payment_proof' in request.FILES:
+                    order.payment_proof = request.FILES['payment_proof']
+                    order.save(update_fields=['payment_proof'])
+                messages.info(
+                    request,
+                    f"Bạn đã có đơn chờ duyệt cho gói '{plan.name}' [{order.order_code}]. "
+                    "Đã cập nhật biên lai cho đơn đó (nếu có tải lên).",
+                )
+                return redirect('bookings:owner_kyc')
+
+            # Mã đơn duy nhất: timestamp + 4 ký tự ngẫu nhiên
+            # (trước đây chỉ có timestamp giây nên 2 đơn cùng giây sẽ trùng mã).
+            order_code = f"SUB{tz.now().strftime('%Y%m%d%H%M%S')}{uuid.uuid4().hex[:4].upper()}"
+            order = SubscriptionOrder.objects.create(
                 order_code=order_code,
                 owner=request.user,
                 plan=plan,
@@ -2233,10 +2337,45 @@ def owner_kyc(request):
                 status='PENDING',
             )
             if 'payment_proof' in request.FILES:
-                order = SubscriptionOrder.objects.filter(order_code=order_code).first()
                 order.payment_proof = request.FILES['payment_proof']
-                order.save()
-            messages.success(request, f"Đã tạo đơn đăng ký gói '{plan.name}'. Vui lòng chuyển khoản & tải biên lai.")
+                order.save(update_fields=['payment_proof'])
+            messages.success(request, f"Đã tạo đơn đăng ký gói '{plan.name}' [{order_code}]. Vui lòng chuyển khoản & tải biên lai.")
+            return redirect('bookings:owner_kyc')
+
+        if action == 'upload_proof':
+            # Tải biên lai bổ sung cho một đơn PENDING đã tạo trước đó
+            # (chủ sân tạo đơn trước, chuyển khoản sau rồi quay lại tải bill).
+            order_id = request.POST.get('order_id')
+            order = SubscriptionOrder.objects.filter(
+                id=order_id, owner=request.user, status='PENDING'
+            ).first()
+            if not order:
+                messages.error(request, "Không tìm thấy đơn chờ duyệt của bạn.")
+                return redirect('bookings:owner_kyc')
+            if 'payment_proof' not in request.FILES:
+                messages.error(request, "Vui lòng chọn ảnh biên lai chuyển khoản.")
+                return redirect('bookings:owner_kyc')
+            order.payment_proof = request.FILES['payment_proof']
+            order.save(update_fields=['payment_proof'])
+            messages.success(request, f"Đã tải biên lai cho đơn [{order.order_code}]. Ban quản trị sẽ đối soát và duyệt.")
+            return redirect('bookings:owner_kyc')
+
+        if action == 'activate_trial':
+            # Gói dùng thử 7 ngày miễn phí — mỗi chủ sân chỉ được dùng 1 lần duy nhất.
+            if profile.trial_used:
+                messages.warning(request, "Bạn đã dùng gói dùng thử 7 ngày trước đây rồi.")
+                return redirect('bookings:owner_kyc')
+            if profile.is_subscription_active():
+                messages.info(request, "Gói duy trì của bạn vẫn còn hạn, không cần kích hoạt dùng thử.")
+                return redirect('bookings:owner_kyc')
+            profile.trial_used = True
+            profile.save(update_fields=['trial_used'])
+            profile.extend_subscription(7)
+            messages.success(
+                request,
+                "Đã kích hoạt gói dùng thử 7 ngày miễn phí! Cụm sân của bạn có thể nhận khách ngay. "
+                "Hết 7 ngày, hãy mua gói duy trì để tiếp tục hoạt động.",
+            )
             return redirect('bookings:owner_kyc')
 
     plans = SubscriptionPlan.objects.filter(is_active=True)
@@ -2254,6 +2393,28 @@ def owner_kyc(request):
         plans = SubscriptionPlan.objects.filter(is_active=True)
     my_orders = SubscriptionOrder.objects.filter(owner=request.user).order_by('-created_at')
 
+    # Thông tin tài khoản nhận phí của Admin + mã VietQR động theo từng gói
+    # (cùng chuẩn img.vietqr.io như Facility.generate_vietqr_url).
+    from urllib.parse import quote as _urlquote
+    admin_payment = {
+        'bank_name': getattr(settings, 'ADMIN_PAYMENT_BANK_NAME', ''),
+        'bank_id': getattr(settings, 'ADMIN_PAYMENT_BANK_ID', ''),
+        'account_number': getattr(settings, 'ADMIN_PAYMENT_ACCOUNT_NUMBER', ''),
+        'account_holder': getattr(settings, 'ADMIN_PAYMENT_ACCOUNT_HOLDER', ''),
+    }
+    for plan in plans:
+        memo = f"SPORTBOOK {request.user.username} {plan.name}"
+        admin_qr = ''
+        if admin_payment['bank_id'] and admin_payment['account_number']:
+            admin_qr = (
+                f"https://img.vietqr.io/image/{admin_payment['bank_id']}-"
+                f"{admin_payment['account_number']}-compact.png"
+                f"?amount={int(plan.price)}&addInfo={_urlquote(memo)}"
+            )
+        # Gắn trực tiếp lên instance để template dùng plan.vietqr_url / plan.transfer_memo
+        plan.vietqr_url = admin_qr
+        plan.transfer_memo = memo
+
     context = {
         'profile': profile,
         'kyc_status_display': profile.get_kyc_status_display(),
@@ -2262,6 +2423,10 @@ def owner_kyc(request):
         'my_orders': my_orders,
         'is_subscription_active': profile.is_subscription_active(),
         'subscription_expires_at': profile.subscription_expires_at,
+        'subscription_days_left': profile.subscription_days_left(),
+        'trial_available': (not profile.trial_used and not profile.is_subscription_active()),
+        'trial_used': profile.trial_used,
+        'admin_payment': admin_payment,
     }
     return render(request, 'bookings/owner_kyc.html', context)
 

@@ -84,6 +84,12 @@ class CustomerRegistrationForm(UserCreationForm):
         user.role = self.cleaned_data.get('role')
         if commit:
             user.save()
+            # Chủ sân đăng ký xong là có ngay hồ sơ KYC ở trạng thái CHỜ DUYỆT
+            # (trước đây OwnerProfile chỉ được tạo khi chủ sân tự mở trang KYC,
+            # nên Admin không thấy hồ sơ của chủ sân mới đăng ký).
+            if user.role == UserRole.OWNER:
+                from users.models import OwnerProfile
+                OwnerProfile.objects.get_or_create(user=user)
         return user
 
 

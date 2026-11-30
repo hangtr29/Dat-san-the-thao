@@ -211,6 +211,23 @@ GOOGLE_MAPS_KEYLESS_TILES = os.environ.get(
 ).lower() in ('true', '1', 'yes')
 
 
+# ===========================================================================
+# TÀI KHOẢN NHẬN PHÍ DUY TRÌ CỦA ADMIN WEB (VietQR)
+# ===========================================================================
+# Chủ sân chuyển khoản phí duy trì vào tài khoản này rồi tải biên lai lên
+# trang "Xác Thực & Gói Duy Trì". Trang gói dịch vụ sinh mã VietQR động
+# (kèm đúng số tiền + nội dung) từ 4 giá trị dưới đây.
+# Giá trị mặc định là TÀI KHOẢN DEMO đã dùng sẵn trong dữ liệu mẫu của dự án
+# (trùng số demo 0988112233 trong users/apps.py / seed_data.py) — KHI ĐI VÀO
+# VẬN HÀNH THẬT, Admin phải thay bằng tài khoản thật qua biến môi trường
+# (file .env): ADMIN_PAYMENT_BANK_NAME / ADMIN_PAYMENT_BANK_ID /
+# ADMIN_PAYMENT_ACCOUNT_NUMBER / ADMIN_PAYMENT_ACCOUNT_HOLDER.
+ADMIN_PAYMENT_BANK_NAME = os.environ.get('ADMIN_PAYMENT_BANK_NAME', 'MBBank')
+ADMIN_PAYMENT_BANK_ID = os.environ.get('ADMIN_PAYMENT_BANK_ID', 'mb')
+ADMIN_PAYMENT_ACCOUNT_NUMBER = os.environ.get('ADMIN_PAYMENT_ACCOUNT_NUMBER', '0988112233')
+ADMIN_PAYMENT_ACCOUNT_HOLDER = os.environ.get('ADMIN_PAYMENT_ACCOUNT_HOLDER', 'SPORTBOOK')
+
+
 MEDIA_URL = '/media/'
 if is_serverless:
     MEDIA_ROOT = '/tmp/media'

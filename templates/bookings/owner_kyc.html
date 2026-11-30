@@ -152,11 +152,66 @@
                             {% if is_subscription_active %}ĐANG HOẠT ĐỘNG{% else %}ĐÃ HẾT HẠN / CHƯA ĐĂNG KÝ{% endif %}
                         </div>
                         <div class="text-[11px] text-slate-500 mt-0.5">
-                            {% if subscription_expires_at %}Hết hạn: {{ subscription_expires_at|date:"d/m/Y" }}{% else %}Chưa có gói nào{% endif %}
+                            {% if subscription_expires_at %}
+                                Hết hạn: {{ subscription_expires_at|date:"d/m/Y" }}
+                                {% if is_subscription_active %}· Còn <strong class="text-emerald-700">{{ subscription_days_left }} ngày</strong>{% endif %}
+                            {% else %}Chưa có gói nào{% endif %}
                         </div>
                     </div>
                     <i class="fa-solid {% if is_subscription_active %}fa-circle-check text-emerald-500{% else %}fa-circle-xmark text-rose-400{% endif %} text-xl"></i>
                 </div>
+            </div>
+
+            <!-- Dùng thử 7 ngày miễn phí (mỗi chủ sân 1 lần duy nhất) -->
+            {% if trial_available %}
+            <div class="bg-gradient-to-br from-sky-50 to-emerald-50 rounded-2xl border border-sky-200 shadow-sm p-5">
+                <h2 class="text-sm font-black text-[#04331b] flex items-center gap-2 mb-1">
+                    <i class="fa-solid fa-gift text-sky-600"></i>
+                    Chưa mua gói? Dùng thử 7 ngày miễn phí
+                </h2>
+                <p class="text-[11px] text-slate-500 mb-3">Kích hoạt ngay để cụm sân nhận khách trong lúc chờ duyệt gói chính thức. Mỗi tài khoản chỉ được dùng thử 1 lần.</p>
+                <form method="post" action="{% url 'bookings:owner_kyc' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="activate_trial">
+                    <button type="submit"
+                            class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs uppercase tracking-wide transition shadow-md">
+                        <i class="fa-solid fa-bolt mr-1"></i>Kích hoạt dùng thử 7 ngày
+                    </button>
+                </form>
+            </div>
+            {% elif trial_used and not is_subscription_active %}
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 shadow-sm px-5 py-4">
+                <p class="text-[11px] text-slate-500 font-bold">
+                    <i class="fa-solid fa-circle-info text-slate-400 mr-1"></i>Bạn đã dùng gói dùng thử 7 ngày trước đây. Vui lòng mua gói duy trì bên dưới để tiếp tục hoạt động.
+                </p>
+            </div>
+            {% endif %}
+
+            <!-- Tài khoản nhận phí của Admin (VietQR) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                <h2 class="text-sm font-black text-[#04331b] flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-qrcode text-[#0b6b3a]"></i>
+                    Chuyển khoản phí duy trì cho Admin
+                </h2>
+                {% if admin_payment.account_number %}
+                <div class="flex flex-col sm:flex-row items-center gap-4">
+                    <img src="https://img.vietqr.io/image/{{ admin_payment.bank_id }}-{{ admin_payment.account_number }}-compact.png"
+                         alt="Mã VietQR của Admin" class="w-36 h-36 object-contain rounded-xl border border-slate-200 bg-white">
+                    <div class="text-xs text-slate-700 space-y-1.5 flex-1">
+                        <div><span class="font-bold text-slate-500">Ngân hàng:</span> <strong>{{ admin_payment.bank_name }}</strong></div>
+                        <div><span class="font-bold text-slate-500">Số tài khoản:</span> <strong class="font-mono">{{ admin_payment.account_number }}</strong></div>
+                        <div><span class="font-bold text-slate-500">Chủ tài khoản:</span> <strong>{{ admin_payment.account_holder }}</strong></div>
+                        <p class="text-[11px] text-slate-500 leading-relaxed pt-1">
+                            Quét mã VietQR của từng gói bên dưới (đã kèm đúng số tiền và nội dung chuyển khoản),
+                            hoặc chuyển khoản thủ công theo thông tin trên rồi tải biên lai lên đơn tương ứng.
+                        </p>
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 font-bold">
+                    Admin chưa cấu hình tài khoản nhận phí duy trì. Vui lòng liên hệ Ban quản trị để lấy thông tin chuyển khoản.
+                </p>
+                {% endif %}
             </div>
 
             <!-- Danh sách gói -->
@@ -185,6 +240,16 @@
                                 <div class="text-[10px] text-slate-400 font-bold">/ {{ plan.duration_days }} ngày</div>
                             </div>
                         </div>
+                        {% if plan.vietqr_url %}
+                        <div class="flex items-center gap-3 mt-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                            <img src="{{ plan.vietqr_url }}" alt="VietQR gói {{ plan.name }}"
+                                 class="w-20 h-20 object-contain rounded-lg border border-slate-200 bg-white shrink-0">
+                            <p class="text-[10px] text-slate-500 leading-relaxed">
+                                Quét mã để chuyển đúng <strong class="text-slate-800">{{ plan.price|floatformat:0 }} đ</strong>,
+                                nội dung: <strong class="font-mono text-slate-800">{{ plan.transfer_memo }}</strong>
+                            </p>
+                        </div>
+                        {% endif %}
                         <div class="flex items-center gap-2 mt-3">
                             <input type="file" name="payment_proof" accept="image/*"
                                    class="flex-1 text-[10px] font-bold text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-600 file:text-[10px] file:font-black">
@@ -212,17 +277,45 @@
                 </div>
                 <div class="divide-y divide-slate-100">
                     {% for order in my_orders %}
-                    <div class="px-5 py-3 flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <div class="text-xs font-black text-slate-800">{{ order.plan.name }}</div>
-                            <div class="text-[10px] text-slate-500 mt-0.5">{{ order.order_code }} · {{ order.created_at|date:"d/m/Y" }}</div>
+                    <div class="px-5 py-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-xs font-black text-slate-800">{{ order.plan.name }}</div>
+                                <div class="text-[10px] text-slate-500 mt-0.5">{{ order.order_code }} · {{ order.created_at|date:"d/m/Y" }}</div>
+                                {% if order.status == 'REJECTED' and order.rejection_reason %}
+                                <div class="text-[10px] text-rose-600 font-bold mt-0.5">Lý do từ chối: {{ order.rejection_reason }}</div>
+                                {% endif %}
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap
+                                         {% if order.status == 'APPROVED' %}bg-emerald-100 text-emerald-700
+                                         {% elif order.status == 'REJECTED' %}bg-rose-100 text-rose-700
+                                         {% else %}bg-amber-100 text-amber-700{% endif %}">
+                                {{ order.get_status_display }}
+                            </span>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap
-                                     {% if order.status == 'APPROVED' %}bg-emerald-100 text-emerald-700
-                                     {% elif order.status == 'REJECTED' %}bg-rose-100 text-rose-700
-                                     {% else %}bg-amber-100 text-amber-700{% endif %}">
-                            {{ order.get_status_display }}
-                        </span>
+                        <div class="flex items-center gap-3 mt-2">
+                            {% if order.payment_proof %}
+                            <a href="{{ order.payment_proof.url }}" target="_blank" class="flex items-center gap-2 shrink-0">
+                                <img src="{{ order.payment_proof.url }}" alt="Biên lai {{ order.order_code }}"
+                                     class="w-12 h-12 object-cover rounded-lg border border-slate-200">
+                                <span class="text-[10px] font-bold text-emerald-700 underline">Xem biên lai</span>
+                            </a>
+                            {% endif %}
+                            {% if order.status == 'PENDING' %}
+                            <form method="post" action="{% url 'bookings:owner_kyc' %}" enctype="multipart/form-data"
+                                  class="flex items-center gap-2 flex-1 min-w-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="upload_proof">
+                                <input type="hidden" name="order_id" value="{{ order.id }}">
+                                <input type="file" name="payment_proof" accept="image/*" required
+                                       class="flex-1 min-w-0 text-[10px] font-bold text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-600 file:text-[10px] file:font-black">
+                                <button type="submit"
+                                        class="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[10px] uppercase whitespace-nowrap transition">
+                                    Tải biên lai
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
                     </div>
                     {% empty %}
                     <div class="px-5 py-8 text-center text-xs text-slate-400">

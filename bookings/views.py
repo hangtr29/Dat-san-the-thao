@@ -328,13 +328,15 @@ def checkout_view(request, booking_code):
     first_slot = booking.slots.select_related('court__facility').first()
     facility = first_slot.court.facility if first_slot else Facility.objects.first()
 
-    # Sinh link VietQR động
+    # Sinh link VietQR động + ảnh QR dự phòng của chủ sân (nếu có)
     vietqr_url = ""
+    fallback_qr_url = ""
     if facility:
         vietqr_url = facility.generate_vietqr_url(
             amount=booking.total_amount,
             memo=booking.booking_code
         )
+        fallback_qr_url = facility.get_fallback_qr_url()
 
     # Tính thời gian còn lại (10 phút kể từ khi tạo đơn)
     now = timezone.now()
@@ -405,6 +407,7 @@ def checkout_view(request, booking_code):
         'booking': booking,
         'facility': facility,
         'vietqr_url': vietqr_url,
+        'fallback_qr_url': fallback_qr_url,
         'seconds_remaining': seconds_remaining,
         'slots_list': slots_list,
         'total_amount_formatted': total_amount_formatted,

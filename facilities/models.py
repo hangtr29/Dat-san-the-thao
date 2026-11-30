@@ -134,55 +134,138 @@ class Facility(models.Model):
     def get_vietqr_bank_id(self) -> str:
         """
         Chuẩn hóa tên ngân hàng về mã chuẩn VietQR (đóng gói logic ánh xạ).
+        Hỗ trợ nhận diện tên có dấu, khoảng trắng, tên viết tắt và lỗi gõ phổ biến
+        (VD: 'MB Bank', 'MBPank', 'Ngân hàng Vietcombank', 'Techcom bank', 'LPBank'...).
         """
-        bank_code = self.bank_name.strip().lower()
-        # Chuẩn hóa một số tên ngân hàng thông dụng sang mã chuẩn VietQR
-        bank_map = {
-            'vietcombank': 'vcb',
-            'vietinbank': 'icb',
-            'mbbank': 'mb',
-            'techcombank': 'tcb',
-            'bidv': 'bidv',
-            'tpbank': 'tpb',
-            'vpbank': 'vpb',
-            'acb': 'acb',
-            'vietbank': 'vcb',
-            'agribank': 'agribank',
-            'sacombank': 'sacombank',
-            'eximbank': 'eximbank',
+        import re
+        import unicodedata
+
+        raw = (self.bank_name or '').strip()
+        if not raw:
+            return ''
+
+        # Bỏ dấu tiếng Việt & ký tự đặc biệt/khoảng trắng để đối chiếu chuẩn
+        normalized = unicodedata.normalize('NFKD', raw)
+        ascii_text = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
+        compact = re.sub(r'[^a-z0-9]', '', ascii_text.lower().replace('đ', 'd'))
+        compact = re.sub(r'^(nganhang|nh)', '', compact)
+
+        exact_map = {
+            'vcb': 'vcb', 'vietcombank': 'vcb', 'vietcom': 'vcb',
+            'icb': 'icb', 'vietinbank': 'icb', 'vietin': 'icb', 'ctg': 'icb',
+            'mb': 'mb', 'mbbank': 'mb', 'mbpank': 'mb', 'quandoi': 'mb',
+            'tcb': 'tcb', 'techcombank': 'tcb', 'techcom': 'tcb',
+            'bidv': 'bidv', 'bid': 'bidv',
+            'tpb': 'tpb', 'tpbank': 'tpb', 'tienphongbank': 'tpb', 'tienphong': 'tpb',
+            'vpb': 'vpb', 'vpbank': 'vpb',
+            'acb': 'acb', 'achau': 'acb',
+            'agribank': 'agribank', 'vba': 'agribank', 'agri': 'agribank',
+            'sacombank': 'sacombank', 'stb': 'sacombank', 'sacom': 'sacombank',
+            'eximbank': 'eximbank', 'eib': 'eximbank', 'exim': 'eximbank',
+            'hdbank': 'hdb', 'hdb': 'hdb',
+            'vib': 'vib',
+            'shb': 'shb',
+            'ocb': 'ocb', 'phuongdong': 'ocb',
+            'msb': 'msb', 'maritimebank': 'msb',
+            'seabank': 'seab', 'seab': 'seab',
+            'lpbank': 'lpb', 'lpb': 'lpb', 'lienvietpostbank': 'lpb', 'lienviet': 'lpb',
+            'namabank': 'nab', 'nab': 'nab', 'nama': 'nab',
+            'abbank': 'abb', 'abb': 'abb', 'anbinh': 'abb',
+            'bacabank': 'bab', 'bab': 'bab', 'baca': 'bab',
+            'bvbank': 'vietcapitalbank', 'vietcapitalbank': 'vietcapitalbank', 'banviet': 'vietcapitalbank',
+            'vietbank': 'vietbank', 'vbb': 'vietbank',
+            'vietabank': 'vab', 'vab': 'vab', 'vieta': 'vab',
+            'pgbank': 'pgb', 'pgb': 'pgb',
+            'kienlongbank': 'klb', 'klb': 'klb', 'kienlong': 'klb',
+            'ncb': 'ncb',
+            'pvcombank': 'pvcombank', 'pvcom': 'pvcombank',
+            'scb': 'scb',
+            'shinhan': 'shbvn', 'shinhanbank': 'shbvn', 'shbvn': 'shbvn',
+            'woori': 'wvn', 'wooribank': 'wvn',
+            'uob': 'uob',
+            'cake': 'cake', 'timo': 'timo',
         }
-        return bank_map.get(bank_code, bank_code)
+        if compact in exact_map:
+            return exact_map[compact]
+
+        # Đối chiếu chuỗi con cho các trường hợp nhập thừa chữ hoặc lỗi gõ nhẹ
+        substring_rules = [
+            ('vietcom', 'vcb'),
+            ('vietin', 'icb'),
+            ('techcom', 'tcb'),
+            ('mbb', 'mb'),
+            ('mbp', 'mb'),
+            ('bidv', 'bidv'),
+            ('tpb', 'tpb'),
+            ('tienphong', 'tpb'),
+            ('vpb', 'vpb'),
+            ('acb', 'acb'),
+            ('agri', 'agribank'),
+            ('sacom', 'sacombank'),
+            ('exim', 'eximbank'),
+            ('hdb', 'hdb'),
+            ('vib', 'vib'),
+            ('shb', 'shb'),
+            ('ocb', 'ocb'),
+            ('msb', 'msb'),
+            ('seab', 'seab'),
+            ('lienviet', 'lpb'),
+            ('lpbank', 'lpb'),
+            ('namab', 'nab'),
+            ('abbank', 'abb'),
+            ('bacab', 'bab'),
+            ('kienlong', 'klb'),
+            ('pvcom', 'pvcombank'),
+        ]
+        for token, code in substring_rules:
+            if token in compact:
+                return code
+
+        return compact
+
+    def get_fallback_qr_url(self) -> str:
+        """Lấy ảnh QR tĩnh do chủ sân tải lên (dự phòng khi VietQR API lỗi hoặc thiếu mã ngân hàng)."""
+        if self.custom_qr_image:
+            try:
+                return self.custom_qr_image.url
+            except Exception:
+                pass
+        try:
+            profile = self.owner.owner_profile if self.owner_id else None
+            if profile and profile.bank_qr_image:
+                return profile.bank_qr_image.url
+        except Exception:
+            pass
+        return ''
 
     def generate_vietqr_url(self, amount: int, memo: str) -> str:
         """
         Tính đóng gói (Encapsulation):
         Sinh mã VietQR ĐỘNG luôn kèm SỐ TIỀN và NỘI DUNG chuyển khoản (mã đơn),
         để khách không phải tự nhập tay số tiền & nội dung khi quét mã.
-
-        LƯU Ý (đã sửa):
-        - Ảnh QR tùy chỉnh do chủ sân tải lên là mã QR TĨNH, không mang số tiền/nội dung.
-          Vì vậy ảnh đó CHỈ được dùng làm phương án dự phòng khi hệ thống chưa có đủ
-          thông tin ngân hàng (thiếu tên ngân hàng hoặc số tài khoản).
-        - Mặc định (có đủ thông tin ngân hàng) luôn dùng VietQR API động.
         """
-        bank_id = self.get_vietqr_bank_id()
-        account_no = self.bank_account_no.strip()
+        import re
+        from urllib.parse import quote
 
-        # Đủ thông tin ngân hàng -> sinh QR động kèm số tiền & nội dung
+        bank_id = self.get_vietqr_bank_id()
+        # Chỉ giữ chữ số/chữ cái trong số tài khoản (loại bỏ khoảng trắng, dấu gạch)
+        account_no = re.sub(r'[^0-9A-Za-z]', '', (self.bank_account_no or ''))
+
+        # Đủ thông tin ngân hàng -> sinh QR động kèm số tiền, nội dung & tên chủ TK
         if bank_id and account_no:
+            params = [
+                f"amount={max(0, int(amount))}",
+                f"addInfo={quote(str(memo or '').strip())}",
+            ]
+            if self.bank_account_name:
+                params.append(f"accountName={quote(self.bank_account_name.strip())}")
             return (
                 f"https://img.vietqr.io/image/{bank_id}-{account_no}-compact.png"
-                f"?amount={int(amount)}&addInfo={memo}"
+                f"?{'&'.join(params)}"
             )
 
         # Thiếu thông tin ngân hàng -> dùng QR tùy chỉnh của chủ sân (nếu có)
-        if self.custom_qr_image:
-            try:
-                return self.custom_qr_image.url
-            except Exception:
-                pass
-
-        return ''
+        return self.get_fallback_qr_url()
 
     def is_open_at(self, check_time: time) -> bool:
         """Kiểm tra thời điểm có nằm trong khung giờ mở cửa không"""

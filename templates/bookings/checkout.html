@@ -94,14 +94,42 @@ selection:bg-amber-400 selection:text-slate-900 font-['Nunito',sans-serif]{% end
                 <!-- KHUNG MÃ QR ĐỘNG CHUẨN VIETQR -->
                 <div class="my-5 p-4 bg-white rounded-3xl shadow-2xl border-4 border-emerald-500/60 relative group">
                     {% if vietqr_url %}
-                    <img src="{{ vietqr_url }}" alt="VietQR Payment Code"
+                    <img id="vietqr-img" src="{{ vietqr_url }}" alt="Mã VietQR thanh toán {{ booking_code }}"
+                        data-fallback="{{ fallback_qr_url|default:'' }}"
+                        onerror="handleVietQrError(this)"
                         class="w-64 h-64 sm:w-72 sm:h-72 object-contain rounded-2xl">
+                    <div id="vietqr-fallback-box" class="hidden w-64 h-64 sm:w-72 sm:h-72 flex-col items-center justify-center text-center p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+                        <i class="fa-solid fa-building-columns text-3xl text-amber-600 mb-2"></i>
+                        <div class="text-sm font-black">Chuyển khoản thủ công</div>
+                        <p class="text-xs text-amber-800 mt-1.5 leading-relaxed">
+                            Không tải được ảnh QR tự động cho ngân hàng <strong>{{ bank_name }}</strong>.
+                            Vui lòng sao chép <strong>Số tài khoản</strong>, <strong>Số tiền</strong> và <strong>Nội dung</strong> bên dưới để chuyển khoản.
+                        </p>
+                    </div>
                     {% else %}
-                    <div class="w-64 h-64 flex items-center justify-center text-slate-400 font-bold">
-                        Đang tạo mã QR...
+                    <div class="w-64 h-64 sm:w-72 sm:h-72 flex flex-col items-center justify-center text-center p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-600">
+                        <i class="fa-solid fa-building-columns text-3xl text-emerald-600 mb-2"></i>
+                        <div class="text-sm font-black text-slate-800">Chuyển khoản trực tiếp</div>
+                        <p class="text-xs text-slate-500 mt-1">Vui lòng chuyển khoản theo thông tin tài khoản bên dưới.</p>
                     </div>
                     {% endif %}
                 </div>
+                <script>
+                function handleVietQrError(img) {
+                    var fallback = img.getAttribute('data-fallback');
+                    if (fallback && img.getAttribute('data-tried-fallback') !== '1' && img.src !== fallback) {
+                        img.setAttribute('data-tried-fallback', '1');
+                        img.src = fallback;
+                        return;
+                    }
+                    img.classList.add('hidden');
+                    var box = document.getElementById('vietqr-fallback-box');
+                    if (box) {
+                        box.classList.remove('hidden');
+                        box.classList.add('flex');
+                    }
+                }
+                </script>
 
                 <!-- CHI TIẾT TÀI KHOẢN NGÂN HÀNG CỦA CHỦ SÂN -->
                 <div

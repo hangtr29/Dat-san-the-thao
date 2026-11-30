@@ -1202,7 +1202,11 @@ def _get_onboarding_steps(user, my_facilities):
         Court.objects.filter(facility__in=my_facilities, is_active=True).exists()
         if has_facility else False
     )
-    sub_active = bool(profile and profile.is_subscription_active())
+    # Gói dịch vụ là RIÊNG cho từng cụm sân -> sẵn sàng khi có ÍT NHẤT 1 cụm sân còn hạn gói
+    sub_active = bool(
+        my_facilities.filter(subscription_expires_at__gt=timezone.now()).exists()
+        or (profile and profile.is_subscription_active())
+    )
     published = my_facilities.filter(
         status=FacilityStatus.ACTIVE, is_verified=True, active_status=True
     ).exists()
@@ -2404,8 +2408,18 @@ def owner_kyc(request):
 
             facility = None
             facility_id = request.POST.get('facility_id', '').strip()
+            managed = _get_managed_facilities(request.user)
             if facility_id:
-                facility = _get_managed_facilities(request.user).filter(id=facility_id).first()
+                facility = managed.filter(id=facility_id).first()
+
+            # Gói dịch vụ là RIÊNG cho từng cụm sân -> bắt buộc chọn cụm sân cần gia hạn
+            if not facility:
+                messages.error(
+                    request,
+                    "Vui lòng chọn CỤM SÂN cần gia hạn gói dịch vụ. "
+                    "Mỗi cụm sân có thời hạn gói riêng, nếu bạn có nhiều cụm sân phải gia hạn riêng từng cụm.",
+                )
+                return redirect(f"/bookings/owner/kyc/?view=subscription&facility_id={facility_id}")
 
             # Không tạo trùng đơn chờ duyệt cho cùng một gói + cụm sân
             order_qs = SubscriptionOrder.objects.filter(
@@ -2473,19 +2487,32 @@ def owner_kyc(request):
 
         if action == 'activate_trial':
             # Gói dùng thử 7 ngày miễn phí — mỗi chủ sân chỉ được dùng 1 lần duy nhất.
+            # Gói dùng thử áp cho TẤT CẢ cụm sân của chủ sân.
             if profile.trial_used:
                 messages.warning(request, "Bạn đã dùng gói dùng thử 7 ngày trước đây rồi.")
                 return redirect('bookings:owner_kyc')
-            if profile.is_subscription_active():
-                messages.info(request, "Gói duy trì của bạn vẫn còn hạn, không cần kích hoạt dùng thử.")
+            trial_facilities = list(_get_managed_facilities(request.user))
+            if not trial_facilities:
+                messages.error(request, "Bạn chưa có cụm sân nào để kích hoạt gói dùng thử.")
+                return redirect('bookings:owner_kyc')
+            if any(f.is_subscription_active() for f in trial_facilities):
+                messages.info(
+                    request,
+                    "Một trong các cụm sân của bạn vẫn còn hạn gói, không cần kích hoạt dùng thử.",
+                )
                 return redirect('bookings:owner_kyc')
             profile.trial_used = True
             profile.save(update_fields=['trial_used'])
+            # Gia hạn 7 ngày cho từng cụm sân
+            for f in trial_facilities:
+                f.extend_subscription(7)
+            # Vẫn giữ gói ở cấp tài khoản cho tương thích dữ liệu cũ
             profile.extend_subscription(7)
             messages.success(
                 request,
-                "Đã kích hoạt gói dùng thử 7 ngày miễn phí! Cụm sân của bạn có thể nhận khách ngay. "
-                "Hết 7 ngày, hãy mua gói duy trì để tiếp tục hoạt động.",
+                f"Đã kích hoạt gói dùng thử 7 ngày miễn phí cho {len(trial_facilities)} cụm sân! "
+                "Cụm sân của bạn có thể nhận khách ngay. "
+                "Hết 7 ngày, hãy gia hạn gói duy trì riêng cho từng cụm sân để tiếp tục hoạt động.",
             )
             return redirect('bookings:owner_kyc')
 
@@ -2546,6 +2573,10 @@ def owner_kyc(request):
         'kyc_status': profile.kyc_status,
         'plans': plans,
         'my_orders': my_orders,
+        # Gói dịch vụ là RIÊNG cho từng cụm sân
+        'facility_subscription_active': selected_facility.is_subscription_active() if selected_facility else False,
+        'facility_subscription_expires_at': selected_facility.subscription_expires_at if selected_facility else None,
+        'facility_subscription_days_left': selected_facility.subscription_days_left() if selected_facility else 0,
         'is_subscription_active': profile.is_subscription_active(),
         'subscription_expires_at': profile.subscription_expires_at,
         'subscription_days_left': profile.subscription_days_left(),

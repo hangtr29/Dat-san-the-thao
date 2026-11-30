@@ -96,6 +96,8 @@ class HubApproveKycAutoActivatesFacilityTest(TestCase):
             phone_contact='0900000042', bank_name='MBBank',
             bank_account_no='111122223333', bank_account_name='OWNER HUB',
             status=FacilityStatus.PENDING_REVIEW, is_verified=False, active_status=False,
+            # Gói dịch vụ riêng cho cụm sân này (bắt buộc để hiện công khai)
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         self.admin = User.objects.create_superuser(
             username='admin_hub', email='admin@hub.com', password='adminpass123'
@@ -127,7 +129,11 @@ class HubApproveKycAutoActivatesFacilityTest(TestCase):
 
 
 class SubscriptionFlowTest(TestCase):
-    """Luồng gói duy trì phía Chủ sân + Admin duyệt đơn."""
+    """Luồng gói duy trì phía Chủ sân + Admin duyệt đơn.
+
+    Gói dịch vụ là RIÊNG cho từng cụm sân: mỗi cụm sân có thời hạn gói riêng,
+    chủ sân có nhiều cụm sân phải gia hạn riêng từng cụm.
+    """
 
     def setUp(self):
         self.owner = User.objects.create_user(
@@ -138,6 +144,14 @@ class SubscriptionFlowTest(TestCase):
         self.plan = SubscriptionPlan.objects.create(
             name='Gói Test 1 Tháng', duration_days=30,
             price=Decimal('199000'), description='Gói test', is_active=True,
+        )
+        self.category = SportCategory.objects.create(name='Bóng Bàn Test')
+        self.facility = Facility.objects.create(
+            owner=self.owner, name='CLB Gói Riêng',
+            address='Số 9 Đường X, Quận 3, TP.HCM',
+            phone_contact='0900000052', bank_name='MBBank',
+            bank_account_no='999988887777', bank_account_name='OWNER SUB',
+            status=FacilityStatus.ACTIVE, is_verified=True, active_status=True,
         )
         self.admin = User.objects.create_superuser(
             username='admin_sub', email='admin@sub.com', password='adminpass123'
@@ -150,7 +164,7 @@ class SubscriptionFlowTest(TestCase):
         self.assertContains(resp, 'Chuyển khoản phí duy trì cho Admin')
         self.assertContains(resp, 'img.vietqr.io')
         self.assertContains(resp, 'Kích hoạt dùng thử 7 ngày')
-        self.assertContains(resp, 'Chưa có gói nào')
+        self.assertContains(resp, 'Chưa có gói dịch vụ')
 
     def test_trial_activation_once_only_extends_7_days(self):
         self.client.login(username='owner_sub', password='ownerpass123')
@@ -161,19 +175,72 @@ class SubscriptionFlowTest(TestCase):
         self.assertTrue(self.profile.is_subscription_active())
         self.assertEqual(self.profile.subscription_days_left(), 7)
         first_expiry = self.profile.subscription_expires_at
+        # Gói dùng thử áp cho từng cụm sân của chủ sân
+        self.facility.refresh_from_db()
+        self.assertTrue(self.facility.is_subscription_active())
+        self.assertEqual(self.facility.subscription_days_left(), 7)
 
         # Bấm lần 2: không được cộng thêm ngày
         self.client.post('/bookings/owner/kyc/', {'action': 'activate_trial'})
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.subscription_expires_at, first_expiry)
+        self.facility.refresh_from_db()
+        self.assertEqual(self.facility.subscription_days_left(), 7)
+
+    def test_buy_plan_requires_facility_selection(self):
+        """Không chọn cụm sân thì không được tạo đơn gói dịch vụ."""
+        self.client.login(username='owner_sub', password='ownerpass123')
+        self.client.post('/bookings/owner/kyc/', {
+            'action': 'buy_plan', 'plan_id': str(self.plan.id),
+        }, follow=False)
+        self.assertEqual(
+            SubscriptionOrder.objects.filter(owner=self.owner, plan=self.plan).count(),
+            0,
+            'Phải chọn cụm sân thì mới được tạo đơn gói dịch vụ',
+        )
+
+    def test_subscription_is_per_facility_independent(self):
+        """Gia hạn cho 1 cụm sân KHÔNG làm cụm sân khác còn hạn."""
+        from django.utils import timezone
+        from datetime import timedelta
+        facility_b = Facility.objects.create(
+            owner=self.owner, name='CLB Thứ Hai',
+            address='Số 10 Đường Y, Quận 5, TP.HCM',
+            phone_contact='0900000053', bank_name='MBBank',
+            bank_account_no='888877776666', bank_account_name='OWNER SUB',
+            status=FacilityStatus.ACTIVE, is_verified=True, active_status=True,
+        )
+        self.client.login(username='owner_sub', password='ownerpass123')
+        self.client.post('/bookings/owner/kyc/', {
+            'action': 'buy_plan', 'plan_id': str(self.plan.id),
+            'facility_id': str(self.facility.id),
+        })
+        order = SubscriptionOrder.objects.get(owner=self.owner, plan=self.plan)
+        self.assertEqual(order.facility, self.facility)
+
+        self.client.login(username='admin_sub', password='adminpass123')
+        self.client.post('/bookings/admin-panel/', {
+            'action': 'approve_subscription', 'target_id': str(order.id),
+            'tab': 'subscriptions',
+        })
+        self.facility.refresh_from_db()
+        facility_b.refresh_from_db()
+        self.assertTrue(self.facility.is_subscription_active(), 'Cụm sân đã gia hạn phải còn hạn')
+        self.assertFalse(
+            facility_b.is_subscription_active(),
+            'Cụm sân khác không được tự động còn hạn',
+        )
+        self.assertIsNone(facility_b.subscription_expires_at)
 
     def test_buy_plan_creates_unique_order_and_no_duplicate_pending(self):
         self.client.login(username='owner_sub', password='ownerpass123')
         self.client.post('/bookings/owner/kyc/', {
             'action': 'buy_plan', 'plan_id': str(self.plan.id),
+            'facility_id': str(self.facility.id),
         }, follow=False)
         self.client.post('/bookings/owner/kyc/', {
             'action': 'buy_plan', 'plan_id': str(self.plan.id),
+            'facility_id': str(self.facility.id),
         }, follow=False)
         orders = SubscriptionOrder.objects.filter(owner=self.owner, plan=self.plan)
         self.assertEqual(orders.count(), 1, 'Không được tạo trùng đơn chờ duyệt cùng gói')
@@ -183,6 +250,7 @@ class SubscriptionFlowTest(TestCase):
         self.client.login(username='owner_sub', password='ownerpass123')
         self.client.post('/bookings/owner/kyc/', {
             'action': 'buy_plan', 'plan_id': str(self.plan.id),
+            'facility_id': str(self.facility.id),
         })
         order = SubscriptionOrder.objects.get(owner=self.owner, plan=self.plan)
         self.assertEqual(order.status, SubscriptionOrderStatus.PENDING)
@@ -204,9 +272,10 @@ class SubscriptionFlowTest(TestCase):
         self.assertEqual(resp.status_code, 302)
         order.refresh_from_db()
         self.assertEqual(order.status, SubscriptionOrderStatus.APPROVED)
-        self.profile.refresh_from_db()
-        self.assertTrue(self.profile.is_subscription_active())
-        self.assertEqual(self.profile.subscription_days_left(), 30)
+        # Gói được gia hạn cho RIÊNG cụm sân trong đơn (không cộng chung ở cấp tài khoản)
+        self.facility.refresh_from_db()
+        self.assertTrue(self.facility.is_subscription_active())
+        self.assertEqual(self.facility.subscription_days_left(), 30)
 
     def test_admin_hub_subscriptions_tab_shows_receipt_column(self):
         SubscriptionOrder.objects.create(

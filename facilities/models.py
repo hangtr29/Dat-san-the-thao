@@ -1,5 +1,5 @@
 import uuid
-from datetime import time, datetime
+from datetime import time, datetime, timedelta
 from decimal import Decimal
 from django.db import models
 from django.conf import settings
@@ -62,12 +62,14 @@ class FacilityPublishedManager(models.Manager):
 
     def published(self):
         from users.models import KYCStatus
+        # Gói dịch vụ duy trì là RIÊNG cho từng cụm sân:
+        # cụm sân chỉ hiện công khai khi chính nó còn hạn gói.
         return self.get_queryset().filter(
             active_status=True,
             is_verified=True,
             status=FacilityStatus.ACTIVE,
             owner__owner_profile__kyc_status=KYCStatus.KYC_VERIFIED,
-            owner__owner_profile__subscription_expires_at__gt=timezone.now(),
+            subscription_expires_at__gt=timezone.now(),
         )
 
 
@@ -127,6 +129,15 @@ class Facility(models.Model):
     # Lý do Ban quản trị từ chối cụm sân (hiển thị cho chủ sân để chỉnh sửa)
     rejection_reason = models.TextField(blank=True, default='', verbose_name="Lý do từ chối cụm sân")
 
+    # Gói dịch vụ duy trì RIÊNG cho từng cụm sân.
+    # Mỗi cụm sân phải có gói còn hạn riêng thì mới hiển thị công khai & nhận khách đặt.
+    subscription_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name="Thời hạn gói dịch vụ duy trì của cụm sân này"
+    )
+
     # Tọa độ GPS để tính khoảng cách thực tế từ vị trí người dùng
     latitude = models.FloatField(default=10.7769, verbose_name="Vĩ độ (GPS Latitude)")
     longitude = models.FloatField(default=106.7009, verbose_name="Kinh độ (GPS Longitude)")
@@ -139,18 +150,57 @@ class Facility(models.Model):
         verbose_name_plural = "Danh sách cụm sân"
         ordering = ['-created_at']
 
+    def is_subscription_active(self) -> bool:
+        """
+        Gói dịch vụ duy trì RIÊNG của cụm sân này còn hạn hay không.
+        Nếu cụm sân chưa có gói riêng thì mới fallback về gói cấp tài khoản (dữ liệu cũ).
+        """
+        if self.subscription_expires_at:
+            return self.subscription_expires_at > timezone.now()
+        # Fallback cho các cụm sân tạo trước khi tách gói theo từng cụm sân
+        profile = getattr(self.owner, 'owner_profile', None)
+        if profile:
+            return profile.is_subscription_active()
+        return False
+
+    def subscription_days_left(self) -> int:
+        """Số ngày còn lại của gói dịch vụ duy trì của riêng cụm sân này"""
+        expires_at = self.subscription_expires_at
+        if not expires_at:
+            profile = getattr(self.owner, 'owner_profile', None)
+            expires_at = profile.subscription_expires_at if profile else None
+        if not expires_at:
+            return 0
+        seconds = (expires_at - timezone.now()).total_seconds()
+        if seconds <= 0:
+            return 0
+        import math
+        return math.ceil(seconds / 86400)
+
+    def extend_subscription(self, days: int):
+        """
+        Gia hạn gói dịch vụ duy trì cho riêng cụm sân này.
+        Nếu gói đã hết hạn thì tính mốc bắt đầu từ thời điểm hiện tại.
+        """
+        now = timezone.now()
+        base_time = (
+            self.subscription_expires_at
+            if (self.subscription_expires_at and self.subscription_expires_at > now)
+            else now
+        )
+        self.subscription_expires_at = base_time + timedelta(days=days)
+        self.save(update_fields=['subscription_expires_at'])
+
     def can_accept_bookings(self) -> bool:
         """
         Tính đóng gói (Encapsulation): Kiểm tra cơ sở có đủ điều kiện nhận khách hay không.
         Điều kiện:
         1. Cụm sân ở trạng thái ACTIVE và active_status == True.
-        2. Chủ sân sở hữu phải có gói duy trì nền tảng còn hạn (is_subscription_active() == True).
+        2. Gói dịch vụ duy trì RIÊNG của cụm sân này còn hạn.
         """
         if self.status != FacilityStatus.ACTIVE or not self.active_status:
             return False
-        if hasattr(self.owner, 'owner_profile'):
-            return self.owner.owner_profile.is_subscription_active()
-        return True
+        return self.is_subscription_active()
 
     def get_display_hotline(self) -> str:
         """Lấy số hotline chuẩn hiển thị cho khách"""
@@ -449,12 +499,14 @@ class Facility(models.Model):
     def is_published(self) -> bool:
         """
         Cụm sân đã được Ban quản trị duyệt và đang hiển thị công khai cho khách hàng.
-        Chỉ cụm sân ACTIVE + đã tích xanh mới xuất hiện trên bản đồ & danh sách.
+        Chỉ cụm sân ACTIVE + đã tích xanh + còn hạn gói dịch vụ RIÊNG mới xuất hiện
+        trên bản đồ & danh sách.
         """
         return (
             self.status == FacilityStatus.ACTIVE
             and self.active_status
             and self.is_verified
+            and self.is_subscription_active()
         )
 
     def get_approval_badge(self) -> tuple:

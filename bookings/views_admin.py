@@ -324,11 +324,16 @@ def admin_platform_hub(request):
                 'bank_name': (profile.bank_name or '') if profile else '',
                 'bank_account_number': (profile.bank_account_number or '') if profile else '',
                 'bank_account_holder': (profile.bank_account_holder or '') if profile else '',
-                'sub_active': profile.is_subscription_active() if profile else False,
+                # Gói dịch vụ là RIÊNG cho từng cụm sân
+                'sub_active': fac.is_subscription_active() if fac else False,
                 'sub_expires_at': (
-                    timezone.localtime(profile.subscription_expires_at).strftime('%d/%m/%Y')
-                    if (profile and profile.subscription_expires_at) else ''
+                    timezone.localtime(fac.subscription_expires_at).strftime('%d/%m/%Y')
+                    if (fac and fac.subscription_expires_at) else (
+                        timezone.localtime(profile.subscription_expires_at).strftime('%d/%m/%Y')
+                        if (profile and profile.subscription_expires_at) else ''
+                    )
                 ),
+                'sub_days_left': fac.subscription_days_left() if fac else 0,
                 'sub_days_left': profile.subscription_days_left() if profile else 0,
                 'kyc_docs': kyc_docs,
             },

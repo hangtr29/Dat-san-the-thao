@@ -282,7 +282,8 @@ class SubscriptionOrder(models.Model):
     def approve_order(self, admin_user) -> bool:
         """
         Tính đóng gói (Encapsulation): Ban quản trị duyệt đơn đóng tiền ->
-        Tự động gia hạn thời gian hoạt động trong OwnerProfile của Chủ sân.
+        Tự động gia hạn gói dịch vụ cho CỤM SÂN cụ thể trong đơn.
+        Mỗi cụm sân có thời hạn gói riêng, nên chủ sân có nhiều cụm sân phải gia hạn riêng từng cụm.
         """
         if self.status == SubscriptionOrderStatus.APPROVED:
             return False
@@ -291,8 +292,13 @@ class SubscriptionOrder(models.Model):
         self.approved_by = admin_user
         self.save()
 
-        profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
-        profile.extend_subscription(self.plan.duration_days)
+        if self.facility:
+            # Gia hạn riêng cho cụm sân của đơn này
+            self.facility.extend_subscription(self.plan.duration_days)
+        else:
+            # Đơn cũ chưa gắn cụm sân: gia hạn ở cấp tài khoản chủ sân (tương thích dữ liệu cũ)
+            profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
+            profile.extend_subscription(self.plan.duration_days)
         return True
 
     def reject_order(self, reason: str = "") -> bool:

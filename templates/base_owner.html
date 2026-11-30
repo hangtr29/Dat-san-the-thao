@@ -302,16 +302,20 @@
                             {% endif %}
                         </a>
 
-                        <!-- 2.7 Gói dịch vụ duy trì -->
-                        <a href="{% url 'bookings:owner_kyc' %}?view=subscription"
+                        <!-- 2.7 Gói dịch vụ duy trì (riêng cho từng cụm sân) -->
+                        {% with sub_facility=config_facility %}
+                        {% if not sub_facility %}
+                        {% for f in my_facilities %}{% if selected_facility_id == f.id|stringformat:"s" %}{% with sub_facility=f %}{% endwith %}{% endif %}{% endfor %}
+                        {% endif %}
+                        <a href="{% url 'bookings:owner_kyc' %}?view=subscription{% if selected_facility_id %}&facility_id={{ selected_facility_id }}{% endif %}"
                             class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if request.GET.view == 'subscription' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
                             <div class="flex items-center gap-3">
                                 <i class="fa-solid fa-crown w-4 text-center {% if request.GET.view == 'subscription' %}text-white{% else %}text-amber-400{% endif %}"></i>
                                 <span>Gói Dịch Vụ</span>
                             </div>
-                            {% if user.is_subscription_active %}
+                            {% if sub_facility and sub_facility.is_subscription_active %}
                             <span class="text-[10px] font-black whitespace-nowrap {% if request.GET.view == 'subscription' %}text-emerald-100{% else %}text-emerald-400{% endif %}">
-                                Còn {{ user.subscription_days_left }} ngày
+                                Còn {{ sub_facility.subscription_days_left }} ngày
                             </span>
                             {% else %}
                             <span class="text-[10px] font-black whitespace-nowrap {% if request.GET.view == 'subscription' %}text-rose-100{% else %}text-rose-400{% endif %}">
@@ -319,6 +323,7 @@
                             </span>
                             {% endif %}
                         </a>
+                        {% endwith %}
                     </div>
                 </div>
                 {% endif %}
@@ -413,22 +418,27 @@
                     </a>
                     {% endif %}
 
-                    <!-- Trạng thái gói duy trì thực tế từ Database -->
-                    {% if user.is_subscription_active %}
-                    <a href="{% url 'bookings:owner_kyc' %}"
-                        title="Gói duy trì hết hạn vào {{ user.subscription_expires_at|date:'d/m/Y H:i' }}"
+                    <!-- Trạng thái gói duy trì của cụm sân đang chọn -->
+                    {% with sub_facility=config_facility %}
+                    {% if not sub_facility %}
+                    {% for f in my_facilities %}{% if selected_facility_id == f.id|stringformat:"s" %}{% with sub_facility=f %}{% endwith %}{% endif %}{% endfor %}
+                    {% endif %}
+                    {% if sub_facility and sub_facility.is_subscription_active %}
+                    <a href="{% url 'bookings:owner_kyc' %}?view=subscription"
+                        title="Gói duy trì của '{{ sub_facility.name }}' hết hạn vào {{ sub_facility.subscription_expires_at|date:'d/m/Y H:i' }}"
                         class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
                         <i class="fa-solid fa-shield-halved text-emerald-600"></i>
-                        <span>Gói hoạt động · Còn {{ user.subscription_days_left }} ngày</span>
+                        <span>{{ sub_facility.name|truncatechars:22 }} · Còn {{ sub_facility.subscription_days_left }} ngày</span>
                     </a>
                     {% else %}
-                    <a href="{% url 'bookings:owner_kyc' %}"
-                        title="Nhấn để kích hoạt dùng thử hoặc mua gói duy trì"
+                    <a href="{% url 'bookings:owner_kyc' %}?view=subscription"
+                        title="Nhấn để gia hạn gói duy trì cho cụm sân này"
                         class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
                         <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
                         <span>Chưa có gói</span>
                     </a>
                     {% endif %}
+                    {% endwith %}
                     {% endif %}
 
                     <!-- Nút sang trang Khách hàng -->

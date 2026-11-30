@@ -260,22 +260,38 @@
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
                 <h2 class="text-sm font-black text-[#04331b] flex items-center gap-2 mb-3">
                     <i class="fa-solid fa-crown text-amber-500"></i>
-                    Gói dịch vụ hiện tại
+                    Gói dịch vụ theo từng cụm sân
                 </h2>
-                <div class="flex items-center justify-between px-4 py-3 rounded-xl {% if is_subscription_active %}bg-emerald-50 border border-emerald-200{% else %}bg-rose-50 border border-rose-200{% endif %}">
-                    <div>
-                        <div class="text-xs font-black {% if is_subscription_active %}text-emerald-700{% else %}text-rose-700{% endif %}">
-                            {% if is_subscription_active %}ĐANG HOẠT ĐỘNG{% else %}ĐÃ HẾT HẠN / CHƯA ĐĂNG KÝ{% endif %}
+
+                <!-- Danh sách trạng thái gói của từng cụm sân -->
+                <div class="space-y-2 mb-3">
+                    {% for f in my_facilities %}
+                    <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border {% if f.is_subscription_active %}bg-emerald-50 border-emerald-200{% else %}bg-rose-50 border-rose-200{% endif %}">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black {% if f.is_subscription_active %}text-emerald-700{% else %}text-rose-700{% endif %} truncate">
+                                {{ f.name }}
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">
+                                {% if f.subscription_expires_at %}
+                                    Hết hạn: {{ f.subscription_expires_at|date:"d/m/Y" }}
+                                    {% if f.is_subscription_active %}· Còn <strong class="text-emerald-700">{{ f.subscription_days_left }} ngày</strong>{% endif %}
+                                {% else %}Chưa có gói dịch vụ{% endif %}
+                            </div>
                         </div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">
-                            {% if subscription_expires_at %}
-                                Hết hạn: {{ subscription_expires_at|date:"d/m/Y" }}
-                                {% if is_subscription_active %}· Còn <strong class="text-emerald-700">{{ subscription_days_left }} ngày</strong>{% endif %}
-                            {% else %}Chưa có gói nào{% endif %}
-                        </div>
+                        <i class="fa-solid {% if f.is_subscription_active %}fa-circle-check text-emerald-500{% else %}fa-circle-xmark text-rose-400{% endif %} text-xl shrink-0"></i>
                     </div>
-                    <i class="fa-solid {% if is_subscription_active %}fa-circle-check text-emerald-500{% else %}fa-circle-xmark text-rose-400{% endif %} text-xl"></i>
+                    {% empty %}
+                    <div class="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-[11px] text-slate-500 font-bold">Bạn chưa có cụm sân nào.</p>
+                    </div>
+                    {% endfor %}
                 </div>
+
+                <p class="text-[11px] text-slate-500 leading-relaxed bg-slate-50 rounded-xl px-3 py-2 border border-slate-200">
+                    <i class="fa-solid fa-circle-info text-sky-500 mr-1"></i>
+                    Gói dịch vụ là <strong>riêng cho từng cụm sân</strong>. Mỗi cụm sân cần có gói còn hạn
+                    thì mới hiển thị công khai và nhận khách đặt sân.
+                </p>
             </div>
 
             <!-- Dùng thử 7 ngày miễn phí (mỗi chủ sân 1 lần duy nhất) -->
@@ -438,16 +454,24 @@
                 <label class="block text-xs font-black text-slate-700 mb-2">
                     <span class="inline-flex w-5 h-5 rounded-full bg-[#0b6b3a] text-white items-center justify-center text-[10px] mr-1">1</span>
                     Chọn cụm sân muốn mua gói
+                    <span class="text-rose-500">*</span>
                 </label>
                 <select name="facility_id" required
                         class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <option value="">-- Chọn cụm sân --</option>
                     {% for f in my_facilities %}
-                    <option value="{{ f.id }}">{{ f.name }}</option>
+                    <option value="{{ f.id }}" {% if selected_facility_id == f.id|stringformat:"s" %}selected{% endif %}>
+                        {{ f.name }}{% if f.is_subscription_active %} — còn hạn {{ f.subscription_days_left }} ngày{% else %} — chưa có gói{% endif %}
+                    </option>
                     {% empty %}
                     <option value="" disabled>Chưa có cụm sân nào</option>
                     {% endfor %}
                 </select>
+                <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">
+                    <i class="fa-solid fa-circle-info text-sky-500 mr-1"></i>
+                    Mỗi cụm sân có <strong>thời hạn gói riêng</strong>. Nếu bạn có nhiều cụm sân,
+                    cần gia hạn riêng cho từng cụm sân thì tất cả mới hiển thị công khai và nhận khách đặt.
+                </p>
             </div>
 
             <!-- 2. Chọn lại gói -->

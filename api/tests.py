@@ -12,8 +12,10 @@ Bộ test bao phủ:
 6. An toàn thông tin
 """
 import json
+from datetime import timedelta
 
 from django.test import TestCase
+from django.utils import timezone
 
 from bookings.models import BookingSlot, Notification
 from facilities.models import (
@@ -24,7 +26,7 @@ from facilities.models import (
     PricingRule,
     SportCategory,
 )
-from users.models import User, UserRole
+from users.models import User, UserRole, OwnerProfile, KYCStatus
 
 
 class ApiTestBase(TestCase):
@@ -37,6 +39,11 @@ class ApiTestBase(TestCase):
             username='api_owner', password='password123',
             role=UserRole.OWNER, phone='0900111000')
 
+        # Hồ sơ KYC đã xác minh (bắt buộc để cụm sân hiện công khai)
+        self.owner_profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
+        self.owner_profile.kyc_status = KYCStatus.KYC_VERIFIED
+        self.owner_profile.save(update_fields=['kyc_status'])
+
         self.facility = Facility.objects.create(
             owner=self.owner,
             name='CLB API Test',
@@ -48,6 +55,8 @@ class ApiTestBase(TestCase):
             status=FacilityStatus.ACTIVE,
             is_verified=True,
             active_status=True,
+            # Gói dịch vụ riêng cho cụm sân (bắt buộc để hiện công khai)
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         self.court = Court.objects.create(
             facility=self.facility, category=self.category, court_name='Sân 1')
@@ -83,7 +92,9 @@ class ApiTestBase(TestCase):
         return r.json()['tokens']['access']
 
     def create_facility(self, name='CLB Phụ'):
-        """Tạo nhanh một cụm sân đang hoạt động."""
+        """Tạo nhanh một cụm sân đang hoạt động (có gói dịch vụ riêng còn hạn)."""
+        from datetime import timedelta
+        from django.utils import timezone
         return Facility.objects.create(
             owner=self.owner,
             name=name,
@@ -95,6 +106,7 @@ class ApiTestBase(TestCase):
             status=FacilityStatus.ACTIVE,
             is_verified=True,
             active_status=True,
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
 
     def create_slots(self, count=4):

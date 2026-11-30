@@ -352,6 +352,7 @@
                         <tr class="border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
                             <th class="py-3 pr-4">Mã Đơn</th>
                             <th class="py-3 px-4">Chủ Sân & Gói</th>
+                            <th class="py-3 px-4">Cụm Sân Được Gia Hạn</th>
                             <th class="py-3 px-4">Số Tiền</th>
                             <th class="py-3 px-4">Biên Lai</th>
                             <th class="py-3 px-4">Trạng Thái</th>
@@ -365,6 +366,18 @@
                             <td class="py-3.5 px-4">
                                 <div class="font-bold text-slate-900">{{ o.owner.username }}</div>
                                 <div class="text-[11px] text-slate-500">{{ o.plan.name }} ({{ o.plan.duration_days }} ngày)</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                {% if o.facility %}
+                                <div class="font-bold text-slate-900">{{ o.facility.name }}</div>
+                                <div class="text-[11px] text-slate-500">
+                                    {% if o.facility.subscription_expires_at %}
+                                    Hết hạn: {{ o.facility.subscription_expires_at|date:"d/m/Y" }}
+                                    {% else %}Chưa có gói{% endif %}
+                                </div>
+                                {% else %}
+                                <span class="text-slate-400 font-semibold italic">Chưa chọn cụm sân</span>
+                                {% endif %}
                             </td>
                             <td class="py-3.5 px-4 font-black text-emerald-700">{{ o.amount|floatformat:0 }} đ</td>
                             <td class="py-3.5 px-4">
@@ -408,7 +421,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="py-12 text-center">
+                            <td colspan="7" class="py-12 text-center">
                                 <i class="fa-solid fa-crown text-3xl text-slate-300 mb-2 block"></i>
                                 <div class="text-sm font-bold text-slate-600">Hiện chưa có đơn đăng ký gói duy trì nào chờ duyệt</div>
                                 <p class="text-xs text-slate-400 mt-1">Khi Chủ sân gửi yêu cầu gia hạn gói duy trì, đơn sẽ xuất hiện ngay tại đây để bạn duyệt 1 chạm.</p>

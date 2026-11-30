@@ -263,10 +263,11 @@ class FacilityManageView(OwnerBaseView):
             'config_facility': facility,
             'selected_facility_id': str(facility.id),
             'my_facilities': my_facilities,
-            'active_menu': 'facility_profile',
-            'is_subscription_active': request.user.is_subscription_active,
-            'subscription_expires_at': getattr(getattr(request.user, 'owner_profile', None), 'subscription_expires_at', None),
-        }
+        'active_menu': 'facility_profile',
+        'is_subscription_active': facility.is_subscription_active() if facility else False,
+        'subscription_expires_at': facility.subscription_expires_at if facility else None,
+        'subscription_days_left': facility.subscription_days_left() if facility else 0,
+    }
         return render(request, self.template_name, context)
 
     def post(self, request, facility_id=None):

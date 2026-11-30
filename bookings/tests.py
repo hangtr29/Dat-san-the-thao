@@ -8,7 +8,7 @@ from decimal import Decimal
 from django.test import TestCase, Client
 from django.utils import timezone
 from django.contrib.auth import get_user_model
-from users.models import UserRole
+from users.models import UserRole, OwnerProfile, KYCStatus
 from facilities.models import SportCategory, Facility, Court, PricingRule, FacilityStatus
 from bookings.models import Booking, BookingSlot, BookingStatus, Notification
 from bookings.services import BookingEngineService, SlotGeneratorService
@@ -43,6 +43,11 @@ class OOPAndBookingEngineTests(TestCase):
             phone='0933333333'
         )
 
+        # Hồ sơ KYC đã xác minh (bắt buộc để cụm sân hiện công khai)
+        self.owner_profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
+        self.owner_profile.kyc_status = KYCStatus.KYC_VERIFIED
+        self.owner_profile.save(update_fields=['kyc_status'])
+
         # 2. Khởi tạo Facility & Courts
         self.category = SportCategory.objects.create(name='Pickleball', slug='pickleball')
         self.facility = Facility.objects.create(
@@ -55,7 +60,8 @@ class OOPAndBookingEngineTests(TestCase):
             bank_account_name='CHU SAN TEST',
             open_time=time(6, 0),
             close_time=time(22, 0),
-            active_status=True
+            active_status=True,
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         self.court1 = Court.objects.create(
             facility=self.facility,
@@ -232,6 +238,10 @@ class SecurityAndDataIntegrityTests(TestCase):
             role=UserRole.OWNER,
             phone='0987000001'
         )
+        # Hồ sơ KYC đã xác minh (bắt buộc để cụm sân hiện công khai)
+        self.owner_profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
+        self.owner_profile.kyc_status = KYCStatus.KYC_VERIFIED
+        self.owner_profile.save(update_fields=['kyc_status'])
         self.customer = User.objects.create_user(
             username='customer_int_test',
             password='password123',
@@ -247,7 +257,8 @@ class SecurityAndDataIntegrityTests(TestCase):
             bank_name='MBBank',
             bank_account_no='1111111111',
             bank_account_name='A',
-            active_status=True
+            active_status=True,
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         self.facility_b = Facility.objects.create(
             owner=self.owner,
@@ -257,7 +268,8 @@ class SecurityAndDataIntegrityTests(TestCase):
             bank_name='MBBank',
             bank_account_no='2222222222',
             bank_account_name='B',
-            active_status=True
+            active_status=True,
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         self.court_a = Court.objects.create(facility=self.facility_a, category=self.category, court_name='A1')
         self.court_b = Court.objects.create(facility=self.facility_b, category=self.category, court_name='B1')
@@ -389,6 +401,10 @@ class Slot30MinutesTests(TestCase):
             username='owner_slot', password='password123',
             role=UserRole.OWNER, phone='0900000022',
         )
+        # Hồ sơ KYC đã xác minh (bắt buộc để cụm sân hiện công khai)
+        self.owner_profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
+        self.owner_profile.kyc_status = KYCStatus.KYC_VERIFIED
+        self.owner_profile.save(update_fields=['kyc_status'])
         self.category = SportCategory.objects.create(name='Cầu Lông 30P')
         self.facility = Facility.objects.create(
             owner=self.owner, name='CLB 30 Phút', address='Số 1 Đường A, Quận 1, TP.HCM',
@@ -396,6 +412,7 @@ class Slot30MinutesTests(TestCase):
             bank_account_no='111122223333', bank_account_name='OWNER',
             open_time=time(13, 0), close_time=time(15, 0),
             status=FacilityStatus.ACTIVE, is_verified=True, active_status=True,
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         self.court = Court.objects.create(
             facility=self.facility, category=self.category, court_name='Sân 1',
@@ -693,6 +710,10 @@ class FacilityRegistrationFlowTests(TestCase):
             role=UserRole.OWNER,
             phone='0900000001',
         )
+        # Hồ sơ KYC đã xác minh (bắt buộc để cụm sân hiện công khai)
+        self.owner_profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
+        self.owner_profile.kyc_status = KYCStatus.KYC_VERIFIED
+        self.owner_profile.save(update_fields=['kyc_status'])
         self.category = SportCategory.objects.create(name='Cầu Lông Test')
 
         self.valid_payload = {
@@ -755,8 +776,8 @@ class FacilityRegistrationFlowTests(TestCase):
         self.assertEqual(facility.courts.count(), 3)
         # 7 ngày x (giờ thường + giờ cao điểm)
         self.assertEqual(facility.pricing_rules.count(), 14)
-        # Slot giờ đã được sinh
-        self.assertGreater(BookingSlot.objects.filter(court__facility=facility).count(), 0)
+        # Slot giờ được sinh on-demand khi mở lịch (không sinh trước để tránh timeout)
+        self.assertEqual(BookingSlot.objects.filter(court__facility=facility).count(), 0)
 
     def test_register_rejects_missing_required_fields(self):
         """Thiếu thông tin bắt buộc -> không tạo cụm sân nào"""
@@ -778,6 +799,8 @@ class FacilityRegistrationFlowTests(TestCase):
             is_verified=True,
             status=FacilityStatus.ACTIVE,
             active_status=True,
+            # Gói dịch vụ riêng cho cụm sân (bắt buộc để hiện công khai)
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         facility.refresh_from_db()
         self.assertTrue(facility.is_published)
@@ -822,10 +845,11 @@ class FacilityRegistrationFlowTests(TestCase):
         self.client.post('/facilities/owner/facility/register/', self.valid_payload)
         facility = Facility.objects.get(name='CLB Cầu Lông Mới')
         court = facility.courts.first()
-        slot = BookingSlot.objects.filter(
-            court=court, date=timezone.localdate() + timedelta(days=1)
-        ).first()
-        self.assertIsNotNone(slot)
+        # Slot được sinh on-demand: gọi helper tạo slot thủ công cho ngày mai
+        slot = BookingSlot.objects.create(
+            court=court, date=timezone.localdate() + timedelta(days=1),
+            start_time='06:00', end_time='06:30', price=120000,
+        )
 
         ok, msg, booking = BookingEngineService.lock_slots_and_create_booking(
             user=None, slot_ids=[slot.id], session_key='anon-session',
@@ -881,6 +905,10 @@ class FacilityRegistrationFlowTests(TestCase):
         self.assertEqual(facility.status, FacilityStatus.ACTIVE)
         self.assertTrue(facility.is_verified)
         self.assertTrue(facility.active_status)
+        # Cụm sân cần gói dịch vụ riêng còn hạn thì mới hiện công khai
+        facility.subscription_expires_at = timezone.now() + timedelta(days=30)
+        facility.save(update_fields=['subscription_expires_at'])
+        facility.refresh_from_db()
         self.assertTrue(facility.is_published)
 
 
@@ -898,6 +926,10 @@ class TwoWayInteractionTests(TestCase):
             username='owner_tw', password='password123',
             role=UserRole.OWNER, phone='0900000011',
         )
+        # Hồ sơ KYC đã xác minh (bắt buộc để cụm sân hiện công khai)
+        self.owner_profile, _ = OwnerProfile.objects.get_or_create(user=self.owner)
+        self.owner_profile.kyc_status = KYCStatus.KYC_VERIFIED
+        self.owner_profile.save(update_fields=['kyc_status'])
         self.customer = User.objects.create_user(
             username='cust_tw', password='password123',
             role=UserRole.CUSTOMER, phone='0900000012',
@@ -908,6 +940,7 @@ class TwoWayInteractionTests(TestCase):
             phone_contact='0900000013', bank_name='MBBank',
             bank_account_no='111122223333', bank_account_name='OWNER',
             status=FacilityStatus.ACTIVE, is_verified=True, active_status=True,
+            subscription_expires_at=timezone.now() + timedelta(days=30),
         )
         self.court = Court.objects.create(
             facility=self.facility, category=self.category, court_name='Sân 1',

@@ -81,7 +81,7 @@
         <!-- 2. Trạng thái Gói duy trì nền tảng -->
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2">
             <div class="flex justify-between items-center">
-                <span class="text-xs font-bold text-slate-500 uppercase">Gói Duy Trì Nền Tảng</span>
+                <span class="text-xs font-bold text-slate-500 uppercase">Gói Duy Trì Cụm Sân Này</span>
                 <i class="fa-solid fa-credit-card text-blue-600"></i>
             </div>
             <div class="flex items-center gap-2">
@@ -96,7 +96,7 @@
                 {% endif %}
             </div>
             <span class="text-[11px] text-slate-400 block font-medium">
-                {% if subscription_expires_at %}Hết hạn: {{ subscription_expires_at|date:"d/m/Y H:i" }}{% else %}Cần đăng ký gói duy trì{% endif %}
+                {% if subscription_expires_at %}Hết hạn: {{ subscription_expires_at|date:"d/m/Y H:i" }} · Còn {{ subscription_days_left }} ngày{% else %}Cần đăng ký gói duy trì cho cụm sân này{% endif %}
             </span>
         </div>
 

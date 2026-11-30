@@ -99,7 +99,7 @@
 </div>
 
 <!-- ============ FORM ĐĂNG KÝ ============ -->
-<form method="post" enctype="multipart/form-data" class="space-y-6">
+<form method="post" enctype="multipart/form-data" class="space-y-6" id="facilityRegisterForm">
     {% csrf_token %}
 
     <!-- CARD 1: THÔNG TIN CƠ SỞ -->
@@ -318,9 +318,9 @@
                 class="flex-1 sm:flex-none px-5 py-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-black uppercase tracking-wide hover:bg-slate-50 transition text-center">
                 Hủy
             </a>
-            <button type="submit"
-                class="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-black uppercase tracking-wide shadow-lg shadow-emerald-600/25 transition active:scale-95 flex items-center justify-center gap-2">
-                <i class="fa-solid fa-paper-plane"></i> Gửi hồ sơ đăng ký
+            <button type="submit" id="facilityRegisterSubmitBtn"
+                class="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-black uppercase tracking-wide shadow-lg shadow-emerald-600/25 transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-paper-plane"></i> <span>Gửi hồ sơ đăng ký</span>
             </button>
         </div>
     </div>
@@ -376,4 +376,20 @@
 </div>
 {% endif %}
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        const form = document.getElementById('facilityRegisterForm');
+        const btn = document.getElementById('facilityRegisterSubmitBtn');
+        if (form && btn) {
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-wait');
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang gửi hồ sơ...</span>';
+            });
+        }
+    })();
+</script>
 {% endblock %}

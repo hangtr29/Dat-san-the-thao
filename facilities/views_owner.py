@@ -156,41 +156,41 @@ class FacilityRegisterView(OwnerBaseView):
                 facility.image = request.FILES['image']
                 facility.save(update_fields=['image'])
 
-            # Tạo sân con
-            for i in range(1, court_count + 1):
-                Court.objects.create(
+            # Tạo sân con hàng loạt (1 query duy nhất -> cực nhanh trên Neon/Vercel)
+            court_area = request.POST.get('court_area', 'Sân trong nhà')
+            surface_type = request.POST.get('surface_type', 'Thảm PVC chuyên dụng')
+            Court.objects.bulk_create([
+                Court(
                     facility=facility,
                     category=category,
                     court_name=f"Sân {i}",
-                    court_area=request.POST.get('court_area', 'Sân trong nhà'),
-                    surface_type=request.POST.get('surface_type', 'Thảm PVC chuyên dụng'),
+                    court_area=court_area,
+                    surface_type=surface_type,
                     is_active=True,
                 )
+                for i in range(1, court_count + 1)
+            ])
 
-            # Bảng giá: Giờ thường (mở cửa -> 17:00) & Cao điểm (17:00 -> đóng cửa)
+            # Bảng giá: Giờ thường (mở cửa -> 17:00) & Cao điểm (17:00 -> đóng cửa) bằng bulk_create
             peak_start = time(17, 0)
             if peak_start > close_time:
                 peak_start = close_time
+            rules_to_create = []
             for day in range(7):
-                PricingRule.objects.create(
+                rules_to_create.append(PricingRule(
                     facility=facility, day_of_week=day,
                     start_time=open_time, end_time=peak_start,
                     price_per_hour=off_peak_price,
-                )
+                ))
                 if peak_start < close_time:
-                    PricingRule.objects.create(
+                    rules_to_create.append(PricingRule(
                         facility=facility, day_of_week=day,
                         start_time=peak_start, end_time=close_time,
                         price_per_hour=peak_price,
-                    )
-
-            # Sinh slot giờ cho 14 ngày tới (chia nhỏ 30 phút/lần)
-            today = timezone.localdate()
-            for court in facility.courts.all():
-                for i in range(14):
-                    SlotGeneratorService.generate_slots_for_court(
-                        court=court, target_date=today + timedelta(days=i)
-                    )
+                    ))
+            PricingRule.objects.bulk_create(rules_to_create)
+            # Lưu ý: BookingSlot được tự động sinh on-demand theo ngày khi khách/chủ sân mở lịch
+            # (tránh chạy hàng nghìn query lẻ gây timeout 10s trên Vercel Serverless).
 
         # --- 3. Thông báo cho chủ sân & Ban quản trị ---
         from bookings.services_extras import NotificationService
@@ -208,7 +208,7 @@ class FacilityRegisterView(OwnerBaseView):
                 admin, 'SYSTEM',
                 "Hồ sơ đăng ký cụm sân mới chờ duyệt",
                 f"Chủ sân '{request.user.get_full_name() or request.user.username}' vừa đăng ký cụm sân '{name}'.",
-                f"/admin/facilities/facility/?q={name}",
+                "/bookings/admin-panel/?tab=facilities",
             )
 
         messages.success(

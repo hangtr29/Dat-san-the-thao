@@ -155,8 +155,9 @@
 
             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                 <button type="button" onclick="openOnboardingCelebration(true)"
-                        class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-xs shadow-md shadow-amber-900/20 transition inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Bắn pháo hoa
+                        title="Xem hiệu ứng chúc mừng" aria-label="Xem hiệu ứng chúc mừng"
+                        class="w-10 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 hover:scale-105 active:scale-95 text-slate-900 text-sm shadow-md shadow-amber-900/20 transition inline-flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
                 </button>
                 <a href="{% url 'facilities:facility_list' %}" target="_blank" rel="noopener"
                    class="px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 font-black text-xs shadow-sm transition inline-flex items-center gap-1.5">

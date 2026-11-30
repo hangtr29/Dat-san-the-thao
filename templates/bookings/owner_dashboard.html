@@ -109,9 +109,148 @@
         </ol>
     </div>
     {% elif onboarding_complete %}
-    <div class="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800">
-        <i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i>
-        <p class="text-xs font-bold">Bạn đã hoàn thành cả 4 bước onboarding — cụm sân đã sẵn sàng đón khách. Chúc chủ sân đông khách!</p>
+    <!-- BANNER CHÚC MỪNG HOÀN THÀNH 4 BƯỚC ONBOARDING -->
+    <div id="onboarding-success-banner"
+         class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 p-5 sm:p-6 shadow-xl shadow-emerald-900/15 border border-emerald-400/30">
+        <!-- Hiệu ứng ánh sáng nền -->
+        <div class="pointer-events-none absolute -top-16 -right-12 w-56 h-56 rounded-full bg-amber-300/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-16 left-12 w-48 h-48 rounded-full bg-emerald-300/20 blur-3xl"></div>
+
+        <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div class="flex items-start gap-4">
+                <div class="relative shrink-0">
+                    <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-2xl text-amber-300 shadow-inner">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white text-emerald-600 flex items-center justify-center text-xs shadow">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-black uppercase tracking-wider text-amber-200 mb-1.5">
+                        <i class="fa-solid fa-sparkles"></i> Chính thức lên sóng • Đạt chuẩn Tích Xanh
+                    </div>
+                    <h2 class="text-base sm:text-lg font-black text-white tracking-tight">
+                        Chúc mừng! Cụm sân của bạn đã được Ban quản trị phê duyệt
+                    </h2>
+                    <p class="text-xs text-emerald-50/95 font-medium mt-1 leading-relaxed">
+                        Bạn đã hoàn thành cả 4 bước onboarding — cụm sân đã sẵn sàng đón khách. Chúc chủ sân đông khách!
+                    </p>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-3">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold">
+                            <i class="fa-solid fa-check text-amber-300 text-[10px]"></i> Hồ sơ KYC
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold">
+                            <i class="fa-solid fa-check text-amber-300 text-[10px]"></i> Gói duy trì
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold">
+                            <i class="fa-solid fa-check text-amber-300 text-[10px]"></i> Cụm sân công khai
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold">
+                            <i class="fa-solid fa-check text-amber-300 text-[10px]"></i> Sẵn sàng đón khách
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button type="button" onclick="openOnboardingCelebration(true)"
+                        class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-xs shadow-md shadow-amber-900/20 transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Bắn pháo hoa
+                </button>
+                <a href="{% url 'facilities:facility_list' %}" target="_blank" rel="noopener"
+                   class="px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 font-black text-xs shadow-sm transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Xem trang đặt sân
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHÚC MỪNG + HIỆU ỨNG PHÁO HOA TOÀN MÀN HÌNH -->
+    <div id="onboarding-celebration-modal"
+         class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <canvas id="celebration-fireworks-canvas" class="fixed inset-0 w-full h-full pointer-events-none"></canvas>
+
+        <div id="onboarding-celebration-card"
+             class="relative z-10 w-full max-w-lg rounded-3xl bg-white/95 backdrop-blur-xl border border-white/60 shadow-2xl overflow-hidden transform transition-all duration-300 scale-95 opacity-0">
+            <!-- Dải gradient đỉnh -->
+            <div class="relative bg-gradient-to-br from-emerald-600 via-teal-600 to-sky-600 px-6 pt-8 pb-10 text-center text-white overflow-hidden">
+                <div class="pointer-events-none absolute -top-10 -left-10 w-40 h-40 rounded-full bg-amber-300/25 blur-2xl"></div>
+                <div class="pointer-events-none absolute -bottom-12 -right-10 w-44 h-44 rounded-full bg-sky-300/25 blur-2xl"></div>
+
+                <button type="button" onclick="closeOnboardingCelebration()"
+                        class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+                        aria-label="Đóng">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+
+                <div class="relative mx-auto w-20 h-20 rounded-3xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-lg mb-4 animate-bounce">
+                    <i class="fa-solid fa-trophy text-4xl text-amber-300 drop-shadow"></i>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 border border-white/30 text-[11px] font-black uppercase tracking-wider text-amber-200">
+                    <i class="fa-solid fa-circle-check"></i> Hoàn thành 4/4 bước • Tích Xanh
+                </span>
+                <h3 class="text-2xl sm:text-3xl font-black mt-3 tracking-tight">
+                    Chúc mừng Chủ sân!
+                </h3>
+                <p class="text-xs sm:text-sm text-emerald-50 mt-1.5 max-w-sm mx-auto leading-relaxed">
+                    Hồ sơ và cụm sân của bạn đã được Ban quản trị phê duyệt & mở bán công khai trên SportBook.
+                </p>
+            </div>
+
+            <!-- Nội dung mốc đã đạt -->
+            <div class="p-6 space-y-5">
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
+                        <span class="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-id-card-clip text-xs"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-slate-800 truncate">Bước 1: KYC</div>
+                            <div class="text-[10px] font-bold text-emerald-700">Đã xác minh</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
+                        <span class="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-crown text-xs"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-slate-800 truncate">Bước 2: Gói duy trì</div>
+                            <div class="text-[10px] font-bold text-emerald-700">Đang hoạt động</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
+                        <span class="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-building-circle-check text-xs"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-slate-800 truncate">Bước 3: Cụm sân</div>
+                            <div class="text-[10px] font-bold text-emerald-700">Đã lên sóng</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
+                        <span class="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-rocket text-xs"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-slate-800 truncate">Bước 4: Đón khách</div>
+                            <div class="text-[10px] font-bold text-emerald-700">Sẵn sàng nhận đơn</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center gap-2.5">
+                    <button type="button" onclick="closeOnboardingCelebration()"
+                            class="w-full sm:flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs uppercase tracking-wide shadow-lg shadow-emerald-600/25 transition">
+                        <i class="fa-solid fa-bolt mr-1.5"></i> Bắt đầu quản lý sân ngay
+                    </button>
+                    <a href="{% url 'facilities:facility_list' %}" target="_blank" rel="noopener"
+                       class="w-full sm:w-auto py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs text-center transition">
+                        Xem trang khách
+                    </a>
+                </div>
+            </div>
+        </div>
     </div>
     {% endif %}
 
@@ -825,4 +964,200 @@
         }
     });
     </script>
+
+    {% if onboarding_complete %}
+    <script>
+    (function () {
+        const modal = document.getElementById('onboarding-celebration-modal');
+        const card = document.getElementById('onboarding-celebration-card');
+        const canvas = document.getElementById('celebration-fireworks-canvas');
+        if (!modal || !card || !canvas) return;
+
+        const ctx = canvas.getContext('2d');
+        const storageKey = 'sportbook_onboarding_celebrated_{{ request.user.id }}';
+        const palette = ['#10b981', '#34d399', '#fbbf24', '#f59e0b', '#38bdf8', '#f472b6', '#a78bfa', '#ffffff'];
+
+        let animId = null;
+        let burstTimer = null;
+        let particles = [];
+        let confetti = [];
+        let isRunning = false;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function spawnFirework(x, y) {
+            const count = 42 + Math.floor(Math.random() * 24);
+            const mainColor = palette[Math.floor(Math.random() * palette.length)];
+            const altColor = palette[Math.floor(Math.random() * palette.length)];
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
+                const speed = 2.2 + Math.random() * 5.2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1,
+                    decay: 0.012 + Math.random() * 0.012,
+                    size: 2 + Math.random() * 2.5,
+                    color: i % 3 === 0 ? altColor : mainColor,
+                });
+            }
+        }
+
+        function spawnConfettiWave(amount) {
+            for (let i = 0; i < amount; i++) {
+                confetti.push({
+                    x: Math.random() * canvas.width,
+                    y: -10 - Math.random() * 140,
+                    vx: (Math.random() - 0.5) * 2.2,
+                    vy: 2 + Math.random() * 3.2,
+                    w: 6 + Math.random() * 6,
+                    h: 4 + Math.random() * 4,
+                    rot: Math.random() * Math.PI * 2,
+                    vrot: (Math.random() - 0.5) * 0.18,
+                    color: palette[Math.floor(Math.random() * palette.length)],
+                    alpha: 0.95,
+                });
+            }
+        }
+
+        function tick() {
+            if (!isRunning) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Vẽ tia pháo hoa
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.vx *= 0.982;
+                p.vy = p.vy * 0.982 + 0.065;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Vẽ giấy màu confetti rơi nhẹ
+            for (let i = confetti.length - 1; i >= 0; i--) {
+                const c = confetti[i];
+                c.x += c.vx + Math.sin(c.y * 0.03) * 0.6;
+                c.y += c.vy;
+                c.rot += c.vrot;
+                if (c.y > canvas.height + 20) {
+                    confetti.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = c.alpha;
+                ctx.translate(c.x, c.y);
+                ctx.rotate(c.rot);
+                ctx.fillStyle = c.color;
+                ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+                ctx.restore();
+            }
+
+            animId = requestAnimationFrame(tick);
+        }
+
+        function startFireworks() {
+            resizeCanvas();
+            particles = [];
+            confetti = [];
+            isRunning = true;
+
+            // Đợt pháo hoa mở màn rực rỡ
+            const w = canvas.width;
+            const h = canvas.height;
+            spawnFirework(w * 0.25, h * 0.30);
+            setTimeout(function () { if (isRunning) spawnFirework(w * 0.75, h * 0.26); }, 220);
+            setTimeout(function () { if (isRunning) spawnFirework(w * 0.50, h * 0.20); }, 480);
+            spawnConfettiWave(75);
+
+            if (burstTimer) clearInterval(burstTimer);
+            burstTimer = setInterval(function () {
+                if (!isRunning) return;
+                spawnFirework(
+                    w * (0.15 + Math.random() * 0.70),
+                    h * (0.14 + Math.random() * 0.40)
+                );
+                if (confetti.length < 40) spawnConfettiWave(25);
+            }, 900);
+
+            if (animId) cancelAnimationFrame(animId);
+            animId = requestAnimationFrame(tick);
+        }
+
+        function stopFireworks() {
+            isRunning = false;
+            if (burstTimer) { clearInterval(burstTimer); burstTimer = null; }
+            if (animId) { cancelAnimationFrame(animId); animId = null; }
+            particles = [];
+            confetti = [];
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        window.openOnboardingCelebration = function (forceReplay) {
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+            requestAnimationFrame(function () {
+                card.classList.remove('scale-95', 'opacity-0');
+                card.classList.add('scale-100', 'opacity-100');
+            });
+            startFireworks();
+            if (!forceReplay) {
+                try { localStorage.setItem(storageKey, '1'); } catch (e) {}
+            }
+        };
+
+        window.closeOnboardingCelebration = function () {
+            card.classList.remove('scale-100', 'opacity-100');
+            card.classList.add('scale-95', 'opacity-0');
+            setTimeout(function () {
+                modal.classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+                stopFireworks();
+            }, 220);
+            try { localStorage.setItem(storageKey, '1'); } catch (e) {}
+        };
+
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) window.closeOnboardingCelebration();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+                window.closeOnboardingCelebration();
+            }
+        });
+        window.addEventListener('resize', function () {
+            if (isRunning) resizeCanvas();
+        });
+
+        // Tự động mở màn chúc mừng + bắn pháo hoa lần đầu khi chủ sân hoàn thành 4/4 bước
+        document.addEventListener('DOMContentLoaded', function () {
+            let alreadyCelebrated = false;
+            try { alreadyCelebrated = localStorage.getItem(storageKey) === '1'; } catch (e) {}
+            if (!alreadyCelebrated) {
+                setTimeout(function () {
+                    window.openOnboardingCelebration(false);
+                }, 350);
+            }
+        });
+    })();
+    </script>
+    {% endif %}
     {% endblock %}

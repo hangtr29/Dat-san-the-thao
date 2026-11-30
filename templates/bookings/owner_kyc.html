@@ -92,41 +92,65 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                    <label class="block border-2 border-dashed border-slate-300 hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
-                        <input type="file" name="id_card_front" accept="image/*" class="hidden">
-                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Ảnh CCCD mặt trước</div>
-                        {% if profile.id_card_front %}
-                        <img src="{{ profile.id_card_front.url }}" alt="CCCD mặt trước" class="w-full h-24 object-cover rounded-lg">
-                        {% else %}
-                        <div class="text-[11px] text-slate-400 font-bold">Nhấn để chọn ảnh</div>
-                        {% endif %}
+                    <label class="kyc-upload-card block border-2 border-dashed {% if profile.id_card_front %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
+                        <input type="file" name="id_card_front" accept="image/*" class="kyc-file-input hidden">
+                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex items-center justify-between">
+                            <span>Ảnh CCCD mặt trước</span>
+                            <span class="kyc-status-icon text-emerald-600 {% if not profile.id_card_front %}hidden{% endif %}"><i class="fa-solid fa-circle-check"></i></span>
+                        </div>
+                        <img src="{% if profile.id_card_front %}{{ profile.id_card_front.url }}{% endif %}" alt="CCCD mặt trước"
+                             class="kyc-preview-img w-full h-28 object-cover rounded-lg border border-slate-200 {% if not profile.id_card_front %}hidden{% endif %}">
+                        <div class="kyc-placeholder text-[11px] text-slate-400 font-bold py-2 {% if profile.id_card_front %}hidden{% endif %}">
+                            <i class="fa-solid fa-cloud-arrow-up mr-1 text-slate-400"></i>Nhấn để chọn ảnh
+                        </div>
+                        <div class="kyc-filename text-[10px] font-bold text-emerald-700 mt-1.5 truncate {% if not profile.id_card_front %}hidden{% endif %}">
+                            {% if profile.id_card_front %}✓ Đã tải ảnh lên (nhấn để đổi){% endif %}
+                        </div>
                     </label>
-                    <label class="block border-2 border-dashed border-slate-300 hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
-                        <input type="file" name="id_card_back" accept="image/*" class="hidden">
-                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Ảnh CCCD mặt sau</div>
-                        {% if profile.id_card_back %}
-                        <img src="{{ profile.id_card_back.url }}" alt="CCCD mặt sau" class="w-full h-24 object-cover rounded-lg">
-                        {% else %}
-                        <div class="text-[11px] text-slate-400 font-bold">Nhấn để chọn ảnh</div>
-                        {% endif %}
+                    <label class="kyc-upload-card block border-2 border-dashed {% if profile.id_card_back %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
+                        <input type="file" name="id_card_back" accept="image/*" class="kyc-file-input hidden">
+                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex items-center justify-between">
+                            <span>Ảnh CCCD mặt sau</span>
+                            <span class="kyc-status-icon text-emerald-600 {% if not profile.id_card_back %}hidden{% endif %}"><i class="fa-solid fa-circle-check"></i></span>
+                        </div>
+                        <img src="{% if profile.id_card_back %}{{ profile.id_card_back.url }}{% endif %}" alt="CCCD mặt sau"
+                             class="kyc-preview-img w-full h-28 object-cover rounded-lg border border-slate-200 {% if not profile.id_card_back %}hidden{% endif %}">
+                        <div class="kyc-placeholder text-[11px] text-slate-400 font-bold py-2 {% if profile.id_card_back %}hidden{% endif %}">
+                            <i class="fa-solid fa-cloud-arrow-up mr-1 text-slate-400"></i>Nhấn để chọn ảnh
+                        </div>
+                        <div class="kyc-filename text-[10px] font-bold text-emerald-700 mt-1.5 truncate {% if not profile.id_card_back %}hidden{% endif %}">
+                            {% if profile.id_card_back %}✓ Đã tải ảnh lên (nhấn để đổi){% endif %}
+                        </div>
                     </label>
-                    <label class="block border-2 border-dashed border-slate-300 hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
-                        <input type="file" name="business_license" accept="image/*" class="hidden">
-                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Giấy phép KD / HĐ thuê mặt bằng</div>
-                        {% if profile.business_license %}
-                        <img src="{{ profile.business_license.url }}" alt="Giấy phép" class="w-full h-24 object-cover rounded-lg">
-                        {% else %}
-                        <div class="text-[11px] text-slate-400 font-bold">Nhấn để chọn ảnh</div>
-                        {% endif %}
+                    <label class="kyc-upload-card block border-2 border-dashed {% if profile.business_license %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
+                        <input type="file" name="business_license" accept="image/*" class="kyc-file-input hidden">
+                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex items-center justify-between">
+                            <span>Giấy phép KD / HĐ thuê mặt bằng</span>
+                            <span class="kyc-status-icon text-emerald-600 {% if not profile.business_license %}hidden{% endif %}"><i class="fa-solid fa-circle-check"></i></span>
+                        </div>
+                        <img src="{% if profile.business_license %}{{ profile.business_license.url }}{% endif %}" alt="Giấy phép"
+                             class="kyc-preview-img w-full h-28 object-cover rounded-lg border border-slate-200 {% if not profile.business_license %}hidden{% endif %}">
+                        <div class="kyc-placeholder text-[11px] text-slate-400 font-bold py-2 {% if profile.business_license %}hidden{% endif %}">
+                            <i class="fa-solid fa-cloud-arrow-up mr-1 text-slate-400"></i>Nhấn để chọn ảnh
+                        </div>
+                        <div class="kyc-filename text-[10px] font-bold text-emerald-700 mt-1.5 truncate {% if not profile.business_license %}hidden{% endif %}">
+                            {% if profile.business_license %}✓ Đã tải ảnh lên (nhấn để đổi){% endif %}
+                        </div>
                     </label>
-                    <label class="block border-2 border-dashed border-slate-300 hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
-                        <input type="file" name="bank_qr_image" accept="image/*" class="hidden">
-                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Ảnh mã QR ngân hàng</div>
-                        {% if profile.bank_qr_image %}
-                        <img src="{{ profile.bank_qr_image.url }}" alt="QR ngân hàng" class="w-full h-24 object-cover rounded-lg">
-                        {% else %}
-                        <div class="text-[11px] text-slate-400 font-bold">Nhấn để chọn ảnh</div>
-                        {% endif %}
+                    <label class="kyc-upload-card block border-2 border-dashed {% if profile.bank_qr_image %}border-emerald-500 bg-emerald-50/30{% else %}border-slate-300{% endif %} hover:border-[#0b6b3a] rounded-xl p-4 cursor-pointer transition">
+                        <input type="file" name="bank_qr_image" accept="image/*" class="kyc-file-input hidden">
+                        <div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex items-center justify-between">
+                            <span>Ảnh mã QR ngân hàng</span>
+                            <span class="kyc-status-icon text-emerald-600 {% if not profile.bank_qr_image %}hidden{% endif %}"><i class="fa-solid fa-circle-check"></i></span>
+                        </div>
+                        <img src="{% if profile.bank_qr_image %}{{ profile.bank_qr_image.url }}{% endif %}" alt="QR ngân hàng"
+                             class="kyc-preview-img w-full h-28 object-cover rounded-lg border border-slate-200 {% if not profile.bank_qr_image %}hidden{% endif %}">
+                        <div class="kyc-placeholder text-[11px] text-slate-400 font-bold py-2 {% if profile.bank_qr_image %}hidden{% endif %}">
+                            <i class="fa-solid fa-cloud-arrow-up mr-1 text-slate-400"></i>Nhấn để chọn ảnh
+                        </div>
+                        <div class="kyc-filename text-[10px] font-bold text-emerald-700 mt-1.5 truncate {% if not profile.bank_qr_image %}hidden{% endif %}">
+                            {% if profile.bank_qr_image %}✓ Đã tải ảnh lên (nhấn để đổi){% endif %}
+                        </div>
                     </label>
                 </div>
 
@@ -327,4 +351,41 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Hiển thị xem trước ảnh minh chứng KYC ngay lập tức khi Chủ sân chọn file từ máy
+    document.querySelectorAll('.kyc-file-input').forEach(function (input) {
+        input.addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) return;
+
+            const card = this.closest('.kyc-upload-card');
+            if (!card) return;
+
+            const img = card.querySelector('.kyc-preview-img');
+            const placeholder = card.querySelector('.kyc-placeholder');
+            const filenameEl = card.querySelector('.kyc-filename');
+            const statusIcon = card.querySelector('.kyc-status-icon');
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                if (img) {
+                    img.src = e.target.result;
+                    img.classList.remove('hidden');
+                }
+                if (placeholder) placeholder.classList.add('hidden');
+                if (filenameEl) {
+                    filenameEl.textContent = '✓ ' + file.name + ' (nhấn để đổi)';
+                    filenameEl.classList.remove('hidden');
+                }
+                if (statusIcon) statusIcon.classList.remove('hidden');
+                card.classList.remove('border-slate-300');
+                card.classList.add('border-emerald-500', 'bg-emerald-50/30');
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+</script>
 {% endblock %}

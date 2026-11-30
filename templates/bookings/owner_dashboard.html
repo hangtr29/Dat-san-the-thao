@@ -53,9 +53,16 @@
                 </h2>
                 <p class="text-xs text-slate-500 mt-1">Làm theo từng bước dưới đây, mỗi bước xong sẽ hiện dấu tích xanh. Bạn vẫn dùng được toàn bộ menu bên trái trong lúc làm.</p>
             </div>
-            <span class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-black whitespace-nowrap">
-                Đã xong {{ onboarding_done_count }}/4 bước
-            </span>
+            <div class="flex flex-col items-end gap-1.5">
+                <span class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-black whitespace-nowrap">
+                    Đã xong {{ onboarding_done_count }}/4 bước ({% widthratio onboarding_done_count 4 100 %}%)
+                </span>
+            </div>
+        </div>
+        <!-- Thanh tiến độ trực quan -->
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-5">
+            <div class="h-full bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-full transition-all duration-500"
+                 style="width: {% widthratio onboarding_done_count 4 100 %}%;"></div>
         </div>
         <ol class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {% for step in onboarding_steps %}

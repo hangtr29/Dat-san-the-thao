@@ -217,10 +217,10 @@
                             class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-1.5">
                             <i class="fa-solid fa-pen-to-square text-xs text-emerald-600"></i> Sửa
                         </a>
-                        <a href="{% url 'facilities:facility_detail' facility.id %}" target="_blank"
-                            class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-eye text-xs"></i> Xem ma trận
-                        </a>
+                        <button type="button" onclick="openMatrixPreview('{{ c.id }}')"
+                            class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/70 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-table-cells text-xs"></i> Xem ma trận
+                        </button>
                     </div>
                 </div>
                 {% endfor %}
@@ -238,4 +238,305 @@
     </div>
 
 </div>
+
+<!-- KHUNG XEM TRƯỚC MA TRẬN KHUNG GIỜ NGAY TRONG GIAO DIỆN -->
+{{ matrix_preview_data|json_script:"court-matrix-preview-data" }}
+
+<div id="matrix-preview-modal"
+     class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-emerald-50 via-white to-sky-50">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
+                        <i class="fa-solid fa-eye"></i> Xem trước ma trận
+                    </span>
+                    <span id="mp-open-close" class="text-[11px] font-bold text-slate-500"></span>
+                </div>
+                <h3 id="mp-title" class="text-base sm:text-lg font-black text-slate-900 mt-1 truncate"></h3>
+                <p id="mp-subtitle" class="text-xs text-slate-500"></p>
+            </div>
+            <button type="button" onclick="closeMatrixPreview()"
+                    class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center shrink-0 transition"
+                    aria-label="Đóng xem trước">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <!-- Thanh chọn ngày & lọc sân -->
+        <div class="px-5 sm:px-6 py-3.5 border-b border-slate-100 bg-slate-50/70 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="mp-day-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+                <div id="mp-stats" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold"></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="mp-court-filters" class="flex flex-wrap items-center gap-1.5"></div>
+                <!-- Chú thích màu -->
+                <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-300"></span>Giờ thường</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-300"></span>Giờ cao điểm</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-orange-200 border border-orange-400"></span>Chờ duyệt</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-sky-600"></span>Đã đặt</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-200 border border-slate-300"></span>Giữ chỗ / Đóng</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nội dung ma trận xem trước -->
+        <div class="p-5 sm:p-6 overflow-y-auto flex-1 bg-white">
+            <div id="mp-grid-container"></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50">
+            <div class="text-[11px] text-slate-500 font-medium">
+                <i class="fa-solid fa-circle-info text-emerald-600 mr-1"></i>
+                Đây là khung xem trước trực tiếp trạng thái & biểu giá mà khách hàng sẽ thấy.
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{% url 'facilities:facility_detail' facility.id %}" target="_blank" rel="noopener"
+                   class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold text-xs transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Mở trang khách
+                </a>
+                <button type="button" onclick="closeMatrixPreview()"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm transition">
+                    Đóng xem trước
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const dataEl = document.getElementById('court-matrix-preview-data');
+    const modal = document.getElementById('matrix-preview-modal');
+    if (!dataEl || !modal) return;
+
+    let previewData = { courts: [], days: [] };
+    try {
+        previewData = JSON.parse(dataEl.textContent || '{}');
+    } catch (e) {}
+
+    let activeDayIdx = 0;
+    let activeCourtId = 'ALL';
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function shortPrice(vnd) {
+        const num = Number(vnd || 0);
+        if (num >= 1000) return Math.round(num / 1000) + 'k';
+        return num + 'đ';
+    }
+
+    function renderDayTabs() {
+        const box = document.getElementById('mp-day-tabs');
+        box.innerHTML = (previewData.days || []).map(function (day, idx) {
+            const isSelected = idx === activeDayIdx;
+            return '<button type="button" onclick="selectMatrixDay(' + idx + ')" ' +
+                'class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition shrink-0 border ' +
+                (isSelected
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700') + '">' +
+                escapeHtml(day.short_label) + ' <span class="opacity-80 font-bold">' + escapeHtml(day.date_display) + '</span>' +
+                '</button>';
+        }).join('');
+    }
+
+    function renderCourtFilters() {
+        const box = document.getElementById('mp-court-filters');
+        const courts = previewData.courts || [];
+        let html = '<button type="button" onclick="selectMatrixCourt(\'ALL\')" ' +
+            'class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition border ' +
+            (activeCourtId === 'ALL'
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100') + '">Tất cả sân (' + courts.length + ')</button>';
+
+        html += courts.map(function (c) {
+            const isSelected = activeCourtId === c.id;
+            return '<button type="button" onclick="selectMatrixCourt(\'' + escapeHtml(c.id) + '\')" ' +
+                'class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition border ' +
+                (isSelected
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300') + '">' +
+                escapeHtml(c.name) +
+                '</button>';
+        }).join('');
+
+        box.innerHTML = html;
+    }
+
+    function renderMatrix() {
+        const day = (previewData.days || [])[activeDayIdx];
+        if (!day) return;
+
+        const courts = (previewData.courts || []).filter(function (c) {
+            return activeCourtId === 'ALL' || c.id === activeCourtId;
+        });
+
+        const selectedCourt = activeCourtId === 'ALL'
+            ? null
+            : (previewData.courts || []).find(function (c) { return c.id === activeCourtId; });
+
+        document.getElementById('mp-title').textContent = selectedCourt
+            ? (selectedCourt.name + ' — ' + previewData.facility_name)
+            : ('Ma trận toàn cụm sân — ' + previewData.facility_name);
+        document.getElementById('mp-subtitle').textContent = selectedCourt
+            ? (selectedCourt.category + ' • ' + selectedCourt.area + (selectedCourt.surface ? ' • ' + selectedCourt.surface : '') + ' • ' + day.full_display)
+            : (courts.length + ' sân thi đấu • ' + day.full_display);
+        document.getElementById('mp-open-close').textContent = 'Giờ mở cửa: ' + (previewData.open_close || '06:00 - 22:00');
+
+        // Tính thống kê nhanh cho ngày đang xem
+        let availCount = 0, bookedCount = 0, waitingCount = 0;
+        courts.forEach(function (c) {
+            (day.cells[c.id] || []).forEach(function (cell) {
+                if (cell.state === 'AVAILABLE') availCount++;
+                else if (cell.state === 'BOOKED') bookedCount++;
+                else if (cell.state === 'WAITING') waitingCount++;
+            });
+        });
+        document.getElementById('mp-stats').innerHTML =
+            '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">Trống: ' + availCount + '</span>' +
+            '<span class="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-700 border border-orange-200">Chờ duyệt: ' + waitingCount + '</span>' +
+            '<span class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200">Đã đặt: ' + bookedCount + '</span>';
+
+        const container = document.getElementById('mp-grid-container');
+        const hours = day.hours || [];
+
+        // Nếu đang xem 1 sân cụ thể -> hiển thị lưới thẻ khung giờ lớn, dễ nhìn
+        if (courts.length === 1) {
+            const c = courts[0];
+            const row = day.cells[c.id] || [];
+            container.innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5">' +
+                hours.map(function (hm, idx) {
+                    const cell = row[idx] || { state: 'AVAILABLE', price: hm.price, is_peak: hm.is_peak, code: '' };
+                    let cardCls = '', badgeHtml = '';
+                    if (cell.state === 'AVAILABLE') {
+                        cardCls = cell.is_peak
+                            ? 'bg-amber-50/90 border-amber-300 text-amber-900'
+                            : 'bg-emerald-50/80 border-emerald-200 text-emerald-900';
+                        badgeHtml = '<span class="text-[10px] font-black ' + (cell.is_peak ? 'text-amber-700' : 'text-emerald-700') + '">' +
+                            (cell.is_peak ? 'Cao điểm' : 'Trống') + '</span>';
+                    } else if (cell.state === 'BOOKED') {
+                        cardCls = 'bg-sky-600 border-sky-700 text-white';
+                        badgeHtml = '<span class="text-[10px] font-black text-sky-100">Đã đặt' + (cell.code ? ' #' + escapeHtml(cell.code) : '') + '</span>';
+                    } else if (cell.state === 'WAITING') {
+                        cardCls = 'bg-orange-100 border-orange-300 text-orange-900';
+                        badgeHtml = '<span class="text-[10px] font-black text-orange-700">Chờ duyệt</span>';
+                    } else if (cell.state === 'LOCKED') {
+                        cardCls = 'bg-slate-100 border-slate-300 text-slate-500';
+                        badgeHtml = '<span class="text-[10px] font-black">Đang giữ chỗ</span>';
+                    } else {
+                        cardCls = 'bg-slate-100 border-slate-200 text-slate-400';
+                        badgeHtml = '<span class="text-[10px] font-black">Tạm đóng</span>';
+                    }
+                    return '<div class="rounded-2xl border p-3 flex flex-col justify-between gap-1.5 ' + cardCls + '">' +
+                        '<div class="flex items-center justify-between gap-1">' +
+                        '<span class="font-mono text-xs font-black">' + escapeHtml(hm.label) + '</span>' +
+                        '<span class="text-[10px] opacity-70">-' + String(hm.hour + 1).padStart(2, '0') + ':00</span>' +
+                        '</div>' +
+                        '<div class="text-sm font-black">' + Number(cell.price || 0).toLocaleString('vi-VN') + 'đ</div>' +
+                        '<div>' + badgeHtml + '</div>' +
+                        '</div>';
+                }).join('') +
+                '</div>';
+            return;
+        }
+
+        // Nếu đang xem tất cả sân -> hiển thị bảng ma trận ngang (Hàng = Sân, Cột = Khung giờ)
+        let tableHtml = '<div class="overflow-x-auto border border-slate-200 rounded-2xl">' +
+            '<table class="w-full text-center border-collapse text-xs">' +
+            '<thead><tr class="bg-slate-50 border-b border-slate-200">' +
+            '<th class="sticky left-0 z-10 bg-slate-50 px-3.5 py-2.5 text-left font-black text-slate-700 border-r border-slate-200 min-w-[130px]">Sân / Giờ</th>' +
+            hours.map(function (hm) {
+                return '<th class="px-2 py-2.5 font-mono font-black text-slate-600 min-w-[66px]">' + escapeHtml(hm.label) + '</th>';
+            }).join('') +
+            '</tr></thead><tbody class="divide-y divide-slate-100">';
+
+        courts.forEach(function (c) {
+            const row = day.cells[c.id] || [];
+            tableHtml += '<tr>' +
+                '<td class="sticky left-0 z-10 bg-white px-3.5 py-2.5 text-left border-r border-slate-200">' +
+                '<div class="font-black text-slate-900">' + escapeHtml(c.name) + '</div>' +
+                '<div class="text-[10px] text-slate-500 font-semibold">' + escapeHtml(c.category) + '</div>' +
+                '</td>';
+
+            hours.forEach(function (hm, idx) {
+                const cell = row[idx] || { state: 'AVAILABLE', price: hm.price, is_peak: hm.is_peak, code: '' };
+                let pill = '';
+                if (cell.state === 'AVAILABLE') {
+                    const cls = cell.is_peak
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                    pill = '<div title="' + escapeHtml(hm.range) + ' • Trống (' + Number(cell.price).toLocaleString('vi-VN') + 'đ)" ' +
+                        'class="mx-auto px-1.5 py-1.5 rounded-lg border font-extrabold text-[11px] ' + cls + '">' + shortPrice(cell.price) + '</div>';
+                } else if (cell.state === 'BOOKED') {
+                    pill = '<div title="' + escapeHtml(hm.range) + ' • Đã đặt ' + escapeHtml(cell.code) + '" ' +
+                        'class="mx-auto px-1.5 py-1.5 rounded-lg bg-sky-600 text-white font-extrabold text-[10px]">Đã đặt</div>';
+                } else if (cell.state === 'WAITING') {
+                    pill = '<div title="' + escapeHtml(hm.range) + ' • Chờ duyệt ' + escapeHtml(cell.code) + '" ' +
+                        'class="mx-auto px-1.5 py-1.5 rounded-lg bg-orange-200 text-orange-900 border border-orange-300 font-extrabold text-[10px]">Chờ</div>';
+                } else if (cell.state === 'LOCKED') {
+                    pill = '<div title="' + escapeHtml(hm.range) + ' • Khách đang giữ chỗ" ' +
+                        'class="mx-auto px-1.5 py-1.5 rounded-lg bg-slate-200 text-slate-600 font-bold text-[10px]">Giữ</div>';
+                } else {
+                    pill = '<div title="Sân tạm đóng" class="mx-auto px-1.5 py-1.5 rounded-lg bg-slate-100 text-slate-400 font-bold text-[10px]">Đóng</div>';
+                }
+                tableHtml += '<td class="p-1.5">' + pill + '</td>';
+            });
+
+            tableHtml += '</tr>';
+        });
+
+        tableHtml += '</tbody></table></div>';
+        container.innerHTML = tableHtml;
+    }
+
+    window.openMatrixPreview = function (courtId) {
+        activeDayIdx = 0;
+        activeCourtId = courtId || 'ALL';
+        renderDayTabs();
+        renderCourtFilters();
+        renderMatrix();
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    };
+
+    window.closeMatrixPreview = function () {
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    };
+
+    window.selectMatrixDay = function (idx) {
+        activeDayIdx = idx;
+        renderDayTabs();
+        renderMatrix();
+    };
+
+    window.selectMatrixCourt = function (courtId) {
+        activeCourtId = courtId;
+        renderCourtFilters();
+        renderMatrix();
+    };
+
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal) window.closeMatrixPreview();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            window.closeMatrixPreview();
+        }
+    });
+})();
+</script>
 {% endblock %}

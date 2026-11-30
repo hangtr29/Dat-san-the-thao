@@ -323,11 +323,117 @@ class CourtCreateUpdateView(OwnerBaseView):
             return redirect('facilities:facility_list')
 
         categories = SportCategory.objects.all()
-        courts = facility.courts.select_related('category').all()
+        courts = list(facility.courts.select_related('category').order_by('court_name'))
         court_id = request.GET.get('edit_court')
         edit_court = None
         if court_id:
-            edit_court = facility.courts.filter(id=court_id).first()
+            edit_court = next((c for c in courts if str(c.id) == str(court_id)), None)
+
+        # Dữ liệu xem trước ma trận khung giờ 7 ngày ngay trong giao diện (không mở tab mới)
+        today = timezone.localdate()
+        days_list = [today + timedelta(days=i) for i in range(7)]
+        weekday_names = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+        open_h = facility.open_time.hour if facility.open_time else 6
+        close_h = facility.close_time.hour if facility.close_time else 22
+        if close_h <= open_h:
+            open_h, close_h = 6, 22
+        hours_range = list(range(open_h, close_h))
+
+        # Nạp biểu giá theo thứ trong tuần (1 query)
+        pricing_rules = list(facility.pricing_rules.all())
+        rules_by_day = {}
+        for r in pricing_rules:
+            rules_by_day.setdefault(r.day_of_week, []).append(r)
+
+        def _price_for_hour(dow, hour_int):
+            t = time(hour_int, 0)
+            for r in rules_by_day.get(dow, []):
+                if r.start_time <= t < r.end_time:
+                    return int(r.price_per_hour)
+            return 180000 if hour_int >= 17 else 120000
+
+        # Xác định mức giá tối thiểu để phân biệt giờ thường / giờ cao điểm trực quan
+        all_prices = [int(r.price_per_hour) for r in pricing_rules if r.price_per_hour]
+        min_price = min(all_prices) if all_prices else 120000
+        max_price = max(all_prices) if all_prices else 180000
+
+        # Nạp các BookingSlot thực tế trong 7 ngày tới (1 query)
+        existing_slots = BookingSlot.objects.filter(
+            court__facility=facility,
+            date__gte=days_list[0],
+            date__lte=days_list[-1],
+        ).select_related('booking')
+
+        slot_status_map = {}
+        for s in existing_slots:
+            key = (str(s.court_id), s.date.isoformat(), s.start_time.hour)
+            if s.booking_id and s.booking:
+                b_status = s.booking.status
+                if b_status == BookingStatus.CONFIRMED:
+                    slot_status_map[key] = {'state': 'BOOKED', 'code': s.booking.booking_code}
+                elif b_status in (BookingStatus.WAITING_APPROVAL, BookingStatus.NEEDS_REUPLOAD):
+                    slot_status_map[key] = {'state': 'WAITING', 'code': s.booking.booking_code}
+                elif b_status == BookingStatus.PENDING_BILL and s.is_locked():
+                    slot_status_map[key] = {'state': 'LOCKED', 'code': s.booking.booking_code}
+            elif s.is_locked():
+                slot_status_map[key] = {'state': 'LOCKED', 'code': ''}
+
+        days_payload = []
+        for idx, d in enumerate(days_list):
+            dow = d.weekday()
+            date_iso = d.isoformat()
+            hours_meta = []
+            for h in hours_range:
+                p = _price_for_hour(dow, h)
+                hours_meta.append({
+                    'hour': h,
+                    'label': f"{h:02d}:00",
+                    'range': f"{h:02d}:00 - {h + 1:02d}:00",
+                    'price': p,
+                    'is_peak': (max_price > min_price and p >= max_price) or (max_price == min_price and h >= 17),
+                })
+
+            courts_cells = {}
+            for c in courts:
+                cid = str(c.id)
+                row = []
+                for hm in hours_meta:
+                    if not c.is_active:
+                        row.append({'state': 'CLOSED', 'price': hm['price'], 'is_peak': hm['is_peak'], 'code': ''})
+                    else:
+                        info = slot_status_map.get((cid, date_iso, hm['hour']))
+                        if info:
+                            row.append({'state': info['state'], 'price': hm['price'], 'is_peak': hm['is_peak'], 'code': info['code']})
+                        else:
+                            row.append({'state': 'AVAILABLE', 'price': hm['price'], 'is_peak': hm['is_peak'], 'code': ''})
+                courts_cells[cid] = row
+
+            days_payload.append({
+                'iso': date_iso,
+                'short_label': 'Hôm nay' if idx == 0 else ('Ngày mai' if idx == 1 else weekday_names[dow]),
+                'date_display': d.strftime('%d/%m'),
+                'full_display': f"{weekday_names[dow]}, {d.strftime('%d/%m/%Y')}",
+                'hours': hours_meta,
+                'cells': courts_cells,
+            })
+
+        matrix_preview_data = {
+            'facility_name': facility.name,
+            'open_close': f"{open_h:02d}:00 - {close_h:02d}:00",
+            'courts': [
+                {
+                    'id': str(c.id),
+                    'name': c.court_name,
+                    'category': c.category.name if c.category else '',
+                    'area': c.court_area or '',
+                    'surface': c.surface_type or '',
+                    'is_active': c.is_active,
+                }
+                for c in courts
+            ],
+            'days': days_payload,
+        }
 
         context = {
             'facility': facility,
@@ -338,6 +444,7 @@ class CourtCreateUpdateView(OwnerBaseView):
             'categories': categories,
             'courts': courts,
             'edit_court': edit_court,
+            'matrix_preview_data': matrix_preview_data,
         }
         return render(request, self.template_name, context)
 

@@ -98,8 +98,139 @@
     </div>
 </div>
 
+<!-- ============ HỒ SƠ CỤM SÂN CỦA TÔI (HIỂN THỊ NỔI BẬT NGAY ĐẦU TRANG) ============ -->
+{% if my_facilities %}
+<div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-check text-emerald-600"></i>
+                Hồ sơ cụm sân của tôi ({{ my_facilities|length }})
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Theo dõi chi tiết thông tin đã gửi và trạng thái phê duyệt từ Ban quản trị.</p>
+        </div>
+        <button type="button" id="toggleRegisterFormBtn"
+                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-plus"></i> <span>Đăng ký thêm cụm sân mới</span>
+        </button>
+    </div>
+
+    {% for fac in my_facilities %}
+    <div class="bg-white rounded-2xl border {% if fac.status == 'ACTIVE' and fac.is_verified %}border-emerald-200{% elif fac.status == 'PENDING_REVIEW' %}border-amber-300{% else %}border-rose-200{% endif %} shadow-sm overflow-hidden">
+        <!-- Header thẻ: Trạng thái nổi bật + Thời gian gửi -->
+        <div class="px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2
+            {% if fac.status == 'ACTIVE' and fac.is_verified %}bg-emerald-50/70 border-emerald-100
+            {% elif fac.status == 'PENDING_REVIEW' %}bg-amber-50/80 border-amber-200/80
+            {% else %}bg-rose-50/70 border-rose-100{% endif %}">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                {% if fac.status == 'ACTIVE' and fac.is_verified %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-600 text-white shadow-xs">
+                    <i class="fa-solid fa-circle-check"></i> Đã duyệt • Đang mở bán (Tích Xanh)
+                </span>
+                {% elif fac.status == 'PENDING_REVIEW' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-amber-500 text-white shadow-xs">
+                    <i class="fa-solid fa-hourglass-half animate-pulse"></i> Đã gửi hồ sơ • Đang chờ Admin duyệt
+                </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-rose-600 text-white shadow-xs">
+                    <i class="fa-solid fa-ban"></i> Tạm ngưng hoạt động
+                </span>
+                {% endif %}
+                <span class="text-[11px] font-semibold text-slate-500">
+                    <i class="fa-regular fa-clock mr-1"></i>Gửi lúc {{ fac.created_at|date:"H:i ngày d/m/Y" }}
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                {% if fac.status == 'ACTIVE' and fac.is_verified %}
+                <a href="{% url 'facilities:facility_detail' fac.id %}" target="_blank"
+                   class="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black transition flex items-center gap-1">
+                    Xem trang đặt sân <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                </a>
+                {% endif %}
+                <a href="{% url 'facilities:owner_court_manage' fac.id %}"
+                   class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-black transition">
+                    <i class="fa-solid fa-layer-group text-blue-600 mr-1"></i>Sân & Giá
+                </a>
+                <a href="{% url 'facilities:owner_facility_manage_detail' fac.id %}"
+                   class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black transition">
+                    <i class="fa-solid fa-pen-to-square mr-1"></i>Chỉnh sửa
+                </a>
+            </div>
+        </div>
+
+        <!-- Nội dung chi tiết cụm sân -->
+        <div class="p-5 flex flex-col md:flex-row gap-5">
+            <img src="{{ fac.get_cover_image_url }}" alt="{{ fac.name }}"
+                 class="w-full md:w-52 h-36 object-cover rounded-xl border border-slate-200 shrink-0 bg-slate-100">
+            <div class="flex-1 min-w-0 space-y-3">
+                <div>
+                    <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                        <span>{{ fac.name }}</span>
+                        {% if fac.is_verified %}
+                        <i class="fa-solid fa-circle-check text-sky-500 text-sm" title="Đã cấp Tích Xanh"></i>
+                        {% endif %}
+                    </h3>
+                    <p class="text-xs text-slate-600 mt-1 flex items-start gap-1.5">
+                        <i class="fa-solid fa-location-dot text-emerald-600 mt-0.5 shrink-0"></i>
+                        <span>{{ fac.address }}</span>
+                    </p>
+                </div>
+
+                <!-- Lưới thông tin chi tiết đã đăng ký -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Quy mô & Giờ mở cửa</span>
+                        <span class="font-black text-slate-800 mt-0.5 block">
+                            {{ fac.courts.count }} sân • {{ fac.open_time|time:"H:i" }} – {{ fac.close_time|time:"H:i" }}
+                        </span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Hotline / Zalo</span>
+                        <span class="font-black text-slate-800 mt-0.5 block">{{ fac.phone_contact }}</span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 sm:col-span-2 lg:col-span-1">
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Tài khoản VietQR</span>
+                        <span class="font-black text-emerald-700 mt-0.5 block truncate">
+                            {{ fac.bank_name }} • {{ fac.bank_account_no }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Tiến trình 3 bước của hồ sơ này -->
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3 text-[11px] font-bold">
+                    <span class="text-emerald-700 flex items-center gap-1">
+                        <i class="fa-solid fa-circle-check"></i> 1. Đã nộp hồ sơ
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[9px] text-slate-300"></i>
+                    {% if fac.status == 'ACTIVE' and fac.is_verified %}
+                    <span class="text-emerald-700 flex items-center gap-1">
+                        <i class="fa-solid fa-circle-check"></i> 2. Admin đã duyệt
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[9px] text-slate-300"></i>
+                    <span class="text-sky-600 flex items-center gap-1">
+                        <i class="fa-solid fa-shield-check"></i> 3. Đã cấp Tích Xanh & Mở bán
+                    </span>
+                    {% elif fac.status == 'PENDING_REVIEW' %}
+                    <span class="text-amber-600 flex items-center gap-1">
+                        <i class="fa-solid fa-hourglass-half"></i> 2. Đang chờ Ban quản trị kiểm duyệt
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[9px] text-slate-300"></i>
+                    <span class="text-slate-400">3. Cấp Tích Xanh & Mở bán</span>
+                    {% else %}
+                    <span class="text-rose-600 flex items-center gap-1">
+                        <i class="fa-solid fa-circle-xmark"></i> Đang tạm ngưng — liên hệ Ban quản trị
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
 <!-- ============ FORM ĐĂNG KÝ ============ -->
-<form method="post" enctype="multipart/form-data" class="space-y-6" id="facilityRegisterForm">
+<form method="post" enctype="multipart/form-data" class="space-y-6 {% if my_facilities %}hidden{% endif %}" id="facilityRegisterForm">
     {% csrf_token %}
 
     <!-- CARD 1: THÔNG TIN CƠ SỞ -->
@@ -326,56 +457,6 @@
     </div>
 </form>
 
-<!-- ============ DANH SÁCH CỤM SÂN CỦA TÔI ============ -->
-{% if my_facilities %}
-<div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-    <div class="px-5 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                <i class="fa-solid fa-store"></i>
-            </div>
-            <div>
-                <h2 class="text-sm font-black text-slate-800">Cụm sân của tôi</h2>
-                <p class="text-[11px] text-slate-500">{{ my_facilities|length }} cụm sân trong hệ thống</p>
-            </div>
-        </div>
-    </div>
-
-    <div class="divide-y divide-slate-100">
-        {% for fac in my_facilities %}
-        <div class="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 hover:bg-slate-50/50 transition">
-            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 text-lg">
-                <i class="fa-solid fa-store"></i>
-            </div>
-
-            <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <h3 class="text-sm font-black text-slate-800 truncate">{{ fac.name }}</h3>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black border {{ fac.approval_badge_color }}">
-                        {{ fac.approval_badge_label }}
-                    </span>
-                </div>
-                <p class="text-xs text-slate-500 mt-1 truncate flex items-center gap-1.5">
-                    <i class="fa-solid fa-location-dot text-[9px] text-slate-400"></i>
-                    {{ fac.address }}
-                </p>
-            </div>
-
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs font-bold text-slate-500 hidden sm:inline">
-                    {{ fac.courts.count }} sân
-                </span>
-                <a href="{% url 'facilities:owner_facility_manage_detail' fac.id %}"
-                    class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black uppercase tracking-wide transition">
-                    Quản lý
-                </a>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-</div>
-{% endif %}
-
 {% endblock %}
 
 {% block extra_js %}
@@ -383,6 +464,20 @@
     (function () {
         const form = document.getElementById('facilityRegisterForm');
         const btn = document.getElementById('facilityRegisterSubmitBtn');
+        const toggleBtn = document.getElementById('toggleRegisterFormBtn');
+
+        if (toggleBtn && form) {
+            toggleBtn.addEventListener('click', function () {
+                const isHidden = form.classList.toggle('hidden');
+                if (!isHidden) {
+                    toggleBtn.innerHTML = '<i class="fa-solid fa-chevron-up"></i> <span>Thu gọn biểu mẫu</span>';
+                    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                } else {
+                    toggleBtn.innerHTML = '<i class="fa-solid fa-plus"></i> <span>Đăng ký thêm cụm sân mới</span>';
+                }
+            });
+        }
+
         if (form && btn) {
             form.addEventListener('submit', function () {
                 btn.disabled = true;

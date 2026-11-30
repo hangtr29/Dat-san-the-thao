@@ -555,7 +555,7 @@ class OwnerBookingApprovalView(OwnerBaseView):
         (tab=orders) để chỉ còn MỘT nơi duyệt đơn duy nhất.
         """
         facility_id = request.GET.get('facility_id', '')
-        status_filter = request.GET.get('status', 'WAITING_APPROVAL')
+        status_filter = request.GET.get('status', 'ALL')
         query = request.GET.urlencode()
         target = f"/bookings/dashboard/?tab=orders&status={status_filter}"
         if facility_id:

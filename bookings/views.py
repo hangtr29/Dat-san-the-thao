@@ -1273,7 +1273,7 @@ def owner_dashboard(request):
 
     my_facilities = _get_managed_facilities(request.user)
     facility_id = request.GET.get('facility_id', '')
-    status_filter = request.GET.get('status', 'WAITING_APPROVAL')
+    status_filter = request.GET.get('status', 'ALL')
     date_from = request.GET.get('date_from', '')
     date_to = request.GET.get('date_to', '')
     # Tìm kiếm đơn theo mã đơn hoặc số điện thoại khách

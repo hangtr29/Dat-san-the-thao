@@ -1,4 +1,4 @@
-{% load static %}
+{% load static facility_extras %}
 <!DOCTYPE html>
 <html lang="vi">
 
@@ -303,10 +303,7 @@
                         </a>
 
                         <!-- 2.7 Gói dịch vụ duy trì (riêng cho từng cụm sân) -->
-                        {% with sub_facility=config_facility %}
-                        {% if not sub_facility %}
-                        {% for f in my_facilities %}{% if selected_facility_id == f.id|stringformat:"s" %}{% with sub_facility=f %}{% endwith %}{% endif %}{% endfor %}
-                        {% endif %}
+                        {% resolve_facility my_facilities selected_facility_id config_facility as sub_facility %}
                         <a href="{% url 'bookings:owner_kyc' %}?view=subscription{% if selected_facility_id %}&facility_id={{ selected_facility_id }}{% endif %}"
                             class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition {% if request.GET.view == 'subscription' %}bg-emerald-600 text-white shadow-md shadow-emerald-950/30{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
                             <div class="flex items-center gap-3">
@@ -323,7 +320,6 @@
                             </span>
                             {% endif %}
                         </a>
-                        {% endwith %}
                     </div>
                 </div>
                 {% endif %}
@@ -419,10 +415,7 @@
                     {% endif %}
 
                     <!-- Trạng thái gói duy trì của cụm sân đang chọn -->
-                    {% with sub_facility=config_facility %}
-                    {% if not sub_facility %}
-                    {% for f in my_facilities %}{% if selected_facility_id == f.id|stringformat:"s" %}{% with sub_facility=f %}{% endwith %}{% endif %}{% endfor %}
-                    {% endif %}
+                    {% resolve_facility my_facilities selected_facility_id config_facility as sub_facility %}
                     {% if sub_facility and sub_facility.is_subscription_active %}
                     <a href="{% url 'bookings:owner_kyc' %}?view=subscription"
                         title="Gói duy trì của '{{ sub_facility.name }}' hết hạn vào {{ sub_facility.subscription_expires_at|date:'d/m/Y H:i' }}"
@@ -438,7 +431,6 @@
                         <span>Chưa có gói</span>
                     </a>
                     {% endif %}
-                    {% endwith %}
                     {% endif %}
 
                     <!-- Nút sang trang Khách hàng -->

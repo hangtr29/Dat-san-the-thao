@@ -102,3 +102,21 @@ def get_item(mapping, key):
         return mapping.get(key, [])
     except AttributeError:
         return []
+
+
+@register.simple_tag
+def resolve_facility(facilities, facility_id, fallback=None):
+    """
+    Tìm cụm sân theo id trong danh sách `facilities`.
+
+    Cần tag này vì Django Template KHÔNG cho phép gán biến ra ngoài vòng lặp
+    `{% for %}` (scoping của `{% with %}` là cục bộ). Nếu viết
+    `{% for f in list %}{% with x=f %}{% endwith %}{% endfor %}` thì `x`
+    luôn rỗng bên ngoài -> sidebar hiển thị sai trạng thái gói dịch vụ.
+    """
+    if not facilities:
+        return fallback
+    for f in facilities:
+        if str(getattr(f, "id", "")) == str(facility_id or ""):
+            return f
+    return fallback

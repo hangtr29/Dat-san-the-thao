@@ -1316,10 +1316,14 @@ def owner_dashboard(request):
         reviews_qs = FacilityReview.objects.none()
         config_facility = None
     else:
-        # Đơn đặt lọc theo trạng thái
+        # Đơn đặt lọc theo trạng thái (prefetch đầy đủ tránh N+1 query trên Neon PostgreSQL)
         bookings_qs = Booking.objects.filter(
             slots__court__facility_id__in=target_ids
-        ).distinct().select_related('customer').prefetch_related('slots__court').order_by('-created_at')
+        ).distinct().select_related('customer').prefetch_related(
+            'slots__court__facility',
+            'slots__court__category',
+            'addons__service',
+        ).order_by('-created_at')
 
         if status_filter != 'ALL':
             bookings_qs = bookings_qs.filter(status=status_filter)
@@ -1406,7 +1410,12 @@ def owner_dashboard(request):
         slots_data = []
         fac_name = ''
         fac_address = ''
-        for s in b.slots.select_related('court__facility', 'court__category').all().order_by('date', 'start_time'):
+        # Dùng trực tiếp prefetch cache (không gọi select_related/order_by mới gây N+1 query)
+        prefetched_slots = sorted(
+            b.slots.all(),
+            key=lambda s: (s.date or today, s.start_time),
+        )
+        for s in prefetched_slots:
             if not fac_name and s.court and s.court.facility:
                 fac_name = s.court.facility.name
                 fac_address = s.court.facility.address or ''
@@ -1419,7 +1428,7 @@ def owner_dashboard(request):
             })
 
         addons_data = []
-        for a in b.addons.select_related('service').all():
+        for a in b.addons.all():
             addons_data.append({
                 'name': a.name or (a.service.name if a.service else 'Dịch vụ'),
                 'qty': a.quantity,

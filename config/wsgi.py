@@ -137,15 +137,29 @@ elif is_serverless and has_external_db:
         from django.db.migrations.executor import MigrationExecutor
         from django.core.management import call_command
 
-        existing_tables = connection.introspection.table_names()
-        if 'facilities_facility' not in existing_tables:
-            _bootstrap_serverless_db()
-        else:
-            # Tự động áp dụng bất kỳ migration mới nào (VD: users.0004_ownerprofile_trial_used) trên Neon DB
-            executor = MigrationExecutor(connection)
-            plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
-            if plan:
-                call_command('migrate', '--noinput', verbosity=0)
+        # Fast-path: kiểm tra nhanh migration mới nhất trong 1 query nhỏ thay vì quét toàn bộ graph mỗi lần cold-start
+        migrations_up_to_date = False
+        try:
+            with connection.cursor() as cur:
+                cur.execute(
+                    "SELECT COUNT(*) FROM django_migrations "
+                    "WHERE (app = 'facilities' AND name = '0012_add_facility_subscription_expires_at') "
+                    "   OR (app = 'users' AND name = '0007_add_subscription_order_facility')"
+                )
+                row = cur.fetchone()
+                migrations_up_to_date = bool(row and row[0] >= 2)
+        except Exception:
+            migrations_up_to_date = False
+
+        if not migrations_up_to_date:
+            existing_tables = connection.introspection.table_names()
+            if 'facilities_facility' not in existing_tables:
+                _bootstrap_serverless_db()
+            else:
+                executor = MigrationExecutor(connection)
+                plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
+                if plan:
+                    call_command('migrate', '--noinput', verbosity=0)
     except Exception:
         import traceback
         traceback.print_exc()

@@ -1456,11 +1456,14 @@ def owner_dashboard(request):
             'print_url': f"/bookings/print/{b.booking_code}/",
         }
 
+    owner_profile_obj = getattr(request.user, 'owner_profile', None)
     context = {
         'my_facilities': my_facilities,
         'selected_facility_id': current_facility_id,
         'config_facility': config_facility,
-        'owner_profile': getattr(request.user, 'owner_profile', None),
+        'owner_profile': owner_profile_obj,
+        'owner_kyc_status': getattr(owner_profile_obj, 'kyc_status', '') if owner_profile_obj else '',
+        'owner_kyc_rejection_reason': (getattr(owner_profile_obj, 'kyc_rejection_reason', '') or '') if owner_profile_obj else '',
         'active_tab': active_tab,
         'bookings': page_obj.object_list,
         'booking_tickets_map': booking_tickets_map,

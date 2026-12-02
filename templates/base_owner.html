@@ -405,6 +405,13 @@
                         <i class="fa-solid fa-circle-check text-sky-600"></i>
                         <span>Tích Xanh</span>
                     </span>
+                    {% elif user.owner_profile.kyc_status == 'KYC_REJECTED' %}
+                    <a href="{% url 'bookings:owner_kyc' %}"
+                        title="Hồ sơ KYC bị từ chối — nhấn để xem lý do và nộp lại"
+                        class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+                        <i class="fa-solid fa-circle-xmark text-rose-600"></i>
+                        <span>KYC bị từ chối</span>
+                    </a>
                     {% else %}
                     <a href="{% url 'bookings:owner_kyc' %}"
                         title="Nhấn để hoàn tất hồ sơ xác thực KYC"
@@ -432,6 +439,40 @@
                     </a>
                     {% endif %}
                     {% endif %}
+
+                    <!-- Nút Chuông thông báo (Chủ sân & Admin) -->
+                    <div class="relative" id="ownerNotifWrapper">
+                        <button type="button" id="ownerNotifBtn" onclick="toggleOwnerNotifDropdown()"
+                            title="Thông báo hệ thống" aria-label="Thông báo hệ thống"
+                            class="relative w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition cursor-pointer">
+                            <i class="fa-regular fa-bell text-sm"></i>
+                            <span id="ownerNotifBadge"
+                                class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-sm">0</span>
+                        </button>
+
+                        <!-- Dropdown danh sách thông báo -->
+                        <div id="ownerNotifDropdown"
+                            class="hidden absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden z-50">
+                            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                                <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-bell text-emerald-600"></i> Thông báo
+                                </span>
+                                <button type="button" onclick="markAllOwnerNotifsRead()"
+                                    class="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">
+                                    Đánh dấu đã đọc hết
+                                </button>
+                            </div>
+                            <div id="ownerNotifList" class="max-h-80 overflow-y-auto divide-y divide-slate-100 text-xs">
+                                <div class="p-6 text-center text-slate-400 font-semibold">Đang tải thông báo...</div>
+                            </div>
+                            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-center">
+                                <a href="{% url 'bookings:notification_list' %}"
+                                    class="text-[11px] font-extrabold text-emerald-700 hover:underline">
+                                    Xem tất cả thông báo →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Nút sang trang Khách hàng -->
                     <a href="{% url 'facilities:facility_list' %}" target="_blank"
@@ -518,6 +559,105 @@
                     url.searchParams.delete('service_id');
                 }
                 window.location.href = url.toString();
+            });
+        })();
+    </script>
+
+    <!-- SCRIPT CHUÔNG THÔNG BÁO TRÊN HEADER KÊNH CHỦ SÂN / ADMIN -->
+    <script>
+        (function () {
+            const badge = document.getElementById('ownerNotifBadge');
+            const dropdown = document.getElementById('ownerNotifDropdown');
+            const listEl = document.getElementById('ownerNotifList');
+            const wrapper = document.getElementById('ownerNotifWrapper');
+            if (!badge || !dropdown || !listEl || !wrapper) return;
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function getCsrfToken() {
+                const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+                return match ? decodeURIComponent(match[1]) : '';
+            }
+
+            async function loadOwnerNotifications() {
+                try {
+                    const res = await fetch('/bookings/api/notifications/', { credentials: 'same-origin' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const unread = Number(data.unread_count || 0);
+                    if (unread > 0) {
+                        badge.textContent = unread > 99 ? '99+' : String(unread);
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+
+                    const items = data.notifications || [];
+                    if (!items.length) {
+                        listEl.innerHTML = '<div class="p-6 text-center text-slate-400 font-semibold">' +
+                            '<i class="fa-regular fa-bell-slash text-xl block mb-1.5"></i>Chưa có thông báo nào.</div>';
+                        return;
+                    }
+
+                    listEl.innerHTML = items.map(function (n) {
+                        const isUnread = !n.is_read;
+                        const rowCls = isUnread
+                            ? 'bg-emerald-50/70 hover:bg-emerald-50'
+                            : 'bg-white hover:bg-slate-50';
+                        const dot = isUnread
+                            ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1.5"></span>'
+                            : '<span class="w-2 h-2 rounded-full bg-slate-200 shrink-0 mt-1.5"></span>';
+                        return '<a href="' + escapeHtml(n.url || '#') + '" onclick="markOwnerNotifRead(\'' + escapeHtml(n.id) + '\')" ' +
+                            'class="flex items-start gap-2.5 px-4 py-3 transition ' + rowCls + '">' +
+                            dot +
+                            '<div class="min-w-0 flex-1">' +
+                            '<div class="font-extrabold text-slate-900 leading-snug">' + escapeHtml(n.title) + '</div>' +
+                            '<div class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">' + escapeHtml(n.message) + '</div>' +
+                            '<div class="text-[10px] text-slate-400 font-semibold mt-1">' + escapeHtml(n.time_ago) + '</div>' +
+                            '</div></a>';
+                    }).join('');
+                } catch (e) {}
+            }
+
+            window.toggleOwnerNotifDropdown = function () {
+                const willOpen = dropdown.classList.contains('hidden');
+                dropdown.classList.toggle('hidden');
+                if (willOpen) loadOwnerNotifications();
+            };
+
+            window.markOwnerNotifRead = function (id) {
+                try {
+                    fetch('/bookings/api/notifications/read/?id=' + encodeURIComponent(id), { credentials: 'same-origin' });
+                } catch (e) {}
+            };
+
+            window.markAllOwnerNotifsRead = async function () {
+                try {
+                    await fetch('/bookings/api/notifications/', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'X-CSRFToken': getCsrfToken() },
+                    });
+                    loadOwnerNotifications();
+                } catch (e) {}
+            };
+
+            document.addEventListener('click', function (e) {
+                if (!wrapper.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+
+            document.addEventListener('DOMContentLoaded', function () {
+                loadOwnerNotifications();
+                setInterval(loadOwnerNotifications, 30000);
             });
         })();
     </script>

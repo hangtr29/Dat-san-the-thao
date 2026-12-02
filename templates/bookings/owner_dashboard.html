@@ -15,6 +15,34 @@
 {% block owner_content %}
 <div class="space-y-6">
 
+    <!-- ============ CẢNH BÁO ĐỎ KHI HỒ SƠ KYC BỊ ADMIN TỪ CHỐI ============ -->
+    {% if user.role != 'ADMIN' and owner_kyc_status == 'KYC_REJECTED' %}
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-600 to-red-700 p-5 sm:p-6 shadow-lg shadow-rose-900/25 border border-rose-400/30">
+        <div class="absolute -top-10 -right-6 w-40 h-40 rounded-full bg-white/10 blur-2xl"></div>
+        <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center text-xl text-white shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-black uppercase tracking-wider text-rose-100 mb-1">
+                        <i class="fa-solid fa-circle-xmark"></i> Hồ sơ KYC bị từ chối
+                    </div>
+                    <h3 class="text-base font-black text-white">Hồ sơ xác thực danh tính (KYC) của bạn chưa được phê duyệt</h3>
+                    <p class="text-xs text-rose-50 mt-1.5 leading-relaxed max-w-2xl">
+                        <strong class="text-amber-200">Lý do từ Ban quản trị:</strong>
+                        {{ owner_kyc_rejection_reason|default:"Hồ sơ chưa đầy đủ giấy tờ hợp lệ. Vui lòng kiểm tra lại ảnh CCCD, giấy phép kinh doanh và thông tin ngân hàng." }}
+                    </p>
+                </div>
+            </div>
+            <a href="{% url 'bookings:owner_kyc' %}"
+                class="shrink-0 px-5 py-3 rounded-xl bg-white text-rose-700 font-black text-xs uppercase tracking-wide hover:bg-rose-50 transition shadow-sm flex items-center justify-center gap-2">
+                <i class="fa-solid fa-file-arrow-up"></i> Cập nhật & Nộp lại KYC
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- ============ CẢNH BÁO HỒ SƠ CHỜ DUYỆT (Admin -> Owner) ============ -->
     {% for fac in my_facilities %}
     {% if fac.status == 'PENDING_REVIEW' %}

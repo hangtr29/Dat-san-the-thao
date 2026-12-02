@@ -118,7 +118,7 @@ def facility_info_api(request, facility_id):
     facility = get_object_or_404(
         Facility.objects.published().prefetch_related(
             'courts', 'courts__category', 'gallery_images',
-            'pricing_rules', 'addon_services',
+            'pricing_rules', 'addon_services', 'reviews',
         ),
         id=facility_id,
     )
@@ -229,6 +229,7 @@ def facility_list(request):
     total_facilities_count = base_qs.count()
     facilities = base_qs.prefetch_related(
         'courts', 'courts__category', 'gallery_images', 'addon_services',
+        'pricing_rules', 'reviews',
     )
 
     if selected_category_slug:
@@ -292,15 +293,14 @@ def facility_list(request):
     elif sort_by == 'popular':
         facility_list.sort(key=lambda f: -f.get_total_reviews())
 
-    # Khoảng giá toàn hệ thống để cấu hình thanh kéo giá
-    # Chỉ tính cụm sân đã được duyệt & đang hoạt động & gói còn hạn (đồng bộ bộ lọc chống sân ma)
-    all_prices = []
-    for f in Facility.objects.published():
-        p = f.get_min_price()
-        if p:
-            all_prices.append(p)
-    price_floor = (min(all_prices) // 10000) * 10000 if all_prices else 0
-    price_ceiling = (max(all_prices) // 10000) * 10000 if all_prices else 500000
+    # Khoảng giá toàn hệ thống (1 query aggregate duy nhất thay vì vòng lặp N+1)
+    from django.db.models import Min as _Min, Max as _Max
+    price_agg = PricingRule.objects.filter(facility__in=base_qs).aggregate(
+        lo=_Min('price_per_hour'),
+        hi=_Max('price_per_hour'),
+    )
+    price_floor = (int(price_agg['lo']) // 10000) * 10000 if price_agg['lo'] else 0
+    price_ceiling = (int(price_agg['hi']) // 10000) * 10000 if price_agg['hi'] else 500000
 
     # Tổng số sân thi đấu (đang hoạt động) trên toàn hệ thống - dùng cho hero banner
     total_courts_count = (
@@ -494,7 +494,7 @@ def facility_detail(request, facility_id):
     facility = get_object_or_404(
         Facility.objects.published().prefetch_related(
             'courts', 'courts__category', 'gallery_images',
-            'pricing_rules', 'addon_services',
+            'pricing_rules', 'addon_services', 'reviews',
         ),
         id=facility_id,
     )
@@ -512,9 +512,10 @@ def facility_detail(request, facility_id):
     # Tự động sinh slot cho ngày này nếu chưa có
     SlotGeneratorService.generate_slots_for_facility(facility, target_date)
 
-    courts = facility.courts.filter(is_active=True).order_by('court_name')
+    # Tận dụng courts đã prefetch (không query lại courts.values_list / courts.filter theo từng khu vực)
+    courts_list = sorted([c for c in facility.courts.all() if c.is_active], key=lambda c: c.court_name)
     slots = BookingSlot.objects.filter(
-        court__in=courts,
+        court_id__in=[c.id for c in courts_list],
         date=target_date
     ).select_related('court', 'locked_by', 'booking').order_by('start_time')
 
@@ -574,13 +575,12 @@ def facility_detail(request, facility_id):
     is_today = (target_date == now.date())
     current_time = now.time()
 
-    # Nhóm các sân theo Khu Vực (Sân trong nhà vs Sân ngoài trời - chuẩn như Alobo)
+    # Nhóm các sân theo Khu Vực (từ courts_list trong bộ nhớ — 0 query phụ)
     area_groups = []
-    # Lấy thứ tự các khu vực duy nhất
-    unique_areas = list(dict.fromkeys(courts.values_list('court_area', flat=True)))
+    unique_areas = list(dict.fromkeys(c.court_area for c in courts_list))
 
     for area in unique_areas:
-        courts_in_area = courts.filter(court_area=area)
+        courts_in_area = [c for c in courts_list if c.court_area == area]
         area_rows = []
         for court in courts_in_area:
             court_cells = []
@@ -616,7 +616,7 @@ def facility_detail(request, facility_id):
 
     context = {
         'facility': facility,
-        'courts': courts,
+        'courts': courts_list,
         'time_headers': time_headers,
         'area_groups': area_groups,
         'target_date': target_date,

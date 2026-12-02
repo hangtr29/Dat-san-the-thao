@@ -437,18 +437,17 @@ class Facility(models.Model):
     def get_average_rating(self) -> float:
         """Tính đóng gói (Encapsulation): Điểm đánh giá trung bình từ các lượt đánh giá đã xác thực"""
         try:
-            reviews = self.reviews.all()
-            if not reviews.exists():
+            reviews = list(self.reviews.all())
+            if not reviews:
                 return 5.0  # Mặc định sân đạt chuẩn 5.0 sao
-            avg = reviews.aggregate(models.Avg('rating'))['rating__avg']
-            return round(float(avg), 1) if avg else 5.0
+            return round(sum(r.rating for r in reviews) / len(reviews), 1)
         except Exception:
             return 5.0
 
     def get_total_reviews(self) -> int:
         """Tính đóng gói (Encapsulation): Tổng số lượt đánh giá đã xác thực từ khách chơi"""
         try:
-            return self.reviews.count()
+            return len(self.reviews.all())
         except Exception:
             return 0
 
@@ -487,9 +486,11 @@ class Facility(models.Model):
         return gallery
 
     def get_sport_names(self) -> list:
-        """Trả về danh sách tên các môn thể thao đang phục vụ tại cụm sân (không trùng lặp)"""
+        """Trả về danh sách tên các môn thể thao đang phục vụ tại cụm sân (không trùng lặp, tận dụng prefetch)"""
         names = []
-        for court in self.courts.filter(is_active=True).select_related('category'):
+        for court in self.courts.all():
+            if not court.is_active:
+                continue
             label = court.category.name
             if label not in names:
                 names.append(label)
@@ -547,15 +548,13 @@ class Facility(models.Model):
         return types
 
     def get_min_price(self) -> int:
-        """Tính đóng gói (Encapsulation): Giá thấp nhất / giờ của cụm sân (để hiển thị 'Giá từ')"""
+        """Tính đóng gói (Encapsulation): Giá thấp nhất / giờ của cụm sân (tận dụng prefetch cache)"""
         from django.utils import timezone
         weekday = timezone.localdate().weekday()
-        prices = [
-            rule.price_per_hour
-            for rule in self.pricing_rules.filter(day_of_week=weekday)
-        ]
+        all_rules = list(self.pricing_rules.all())
+        prices = [rule.price_per_hour for rule in all_rules if rule.day_of_week == weekday]
         if not prices:
-            prices = [rule.price_per_hour for rule in self.pricing_rules.all()]
+            prices = [rule.price_per_hour for rule in all_rules]
         if not prices:
             return 0
         return int(min(prices))

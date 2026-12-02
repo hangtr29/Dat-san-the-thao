@@ -20,53 +20,105 @@ class SlotGeneratorService:
     DEFAULT_SLOT_MINUTES = 30
 
     @staticmethod
-    def generate_slots_for_court(court: Court, target_date: date,
-                                 slot_minutes: int = DEFAULT_SLOT_MINUTES):
-        """Sinh các slot giờ cho 1 sân cụ thể trong 1 ngày"""
-        facility = court.facility
-        day_of_week = target_date.weekday() # 0 = Thứ 2, 6 = Chủ nhật
+    def _pick_rule_price(pricing_rules, slot_start: time, slot_end: time, default_price: Decimal) -> Decimal:
+        """Tìm quy tắc giá khớp khung giờ slot (không gọi thêm DB)."""
+        if not pricing_rules:
+            return default_price
+        for rule in pricing_rules:
+            if rule.start_time <= slot_start < rule.end_time:
+                return rule.calculate_price(slot_start, slot_end)
+        return pricing_rules[0].calculate_price(slot_start, slot_end)
 
-        # Lấy quy tắc giá phù hợp cho ngày này
-        pricing_rule = facility.pricing_rules.filter(day_of_week=day_of_week).first()
-        default_price = Decimal('100000') # Mặc định 100k nếu chưa set
+    @classmethod
+    def generate_slots_for_court(cls, court: Court, target_date: date,
+                                 slot_minutes: int = DEFAULT_SLOT_MINUTES):
+        """Sinh hàng loạt các slot giờ cho 1 sân cụ thể trong 1 ngày (chỉ tối đa 2-3 query)."""
+        facility = court.facility
+        day_of_week = target_date.weekday()
+        pricing_rules = list(facility.pricing_rules.filter(day_of_week=day_of_week))
+        default_price = Decimal('100000')
 
         start_dt = datetime.combine(target_date, facility.open_time)
         end_dt = datetime.combine(target_date, facility.close_time)
 
-        current_dt = start_dt
-        created_count = 0
+        existing = set(
+            BookingSlot.objects.filter(court=court, date=target_date)
+            .values_list('start_time', 'end_time')
+        )
 
+        to_create = []
+        current_dt = start_dt
         while current_dt + timedelta(minutes=slot_minutes) <= end_dt:
             slot_start = current_dt.time()
             slot_end = (current_dt + timedelta(minutes=slot_minutes)).time()
-
-            # Tính giá slot
-            slot_price = default_price
-            if pricing_rule:
-                slot_price = pricing_rule.calculate_price(slot_start, slot_end)
-
-            # Tạo slot nếu chưa tồn tại
-            slot, created = BookingSlot.objects.get_or_create(
-                court=court,
-                date=target_date,
-                start_time=slot_start,
-                end_time=slot_end,
-                defaults={'price': slot_price}
-            )
-            if created:
-                created_count += 1
-
+            if (slot_start, slot_end) not in existing:
+                slot_price = cls._pick_rule_price(pricing_rules, slot_start, slot_end, default_price)
+                to_create.append(BookingSlot(
+                    court=court,
+                    date=target_date,
+                    start_time=slot_start,
+                    end_time=slot_end,
+                    price=slot_price,
+                ))
             current_dt += timedelta(minutes=slot_minutes)
 
-        return created_count
+        if to_create:
+            BookingSlot.objects.bulk_create(to_create, ignore_conflicts=True)
+        return len(to_create)
 
     @classmethod
-    def generate_slots_for_facility(cls, facility: Facility, target_date: date):
-        """Sinh slot cho tất cả các sân trong cụm sân"""
-        total = 0
-        for court in facility.courts.filter(is_active=True):
-            total += cls.generate_slots_for_court(court, target_date)
-        return total
+    def generate_slots_for_facility(cls, facility: Facility, target_date: date,
+                                    slot_minutes: int = DEFAULT_SLOT_MINUTES):
+        """
+        Sinh hàng loạt slot cho TẤT CẢ sân con trong cụm sân trong 1 ngày.
+        Chỉ tốn đúng 2 query (1 SELECT existing + 1 bulk_create) thay vì hàng trăm get_or_create!
+        """
+        courts = [c for c in facility.courts.all() if c.is_active]
+        if not courts:
+            return 0
+
+        day_of_week = target_date.weekday()
+        pricing_rules = [r for r in facility.pricing_rules.all() if r.day_of_week == day_of_week]
+        default_price = Decimal('100000')
+
+        start_dt = datetime.combine(target_date, facility.open_time)
+        end_dt = datetime.combine(target_date, facility.close_time)
+
+        # Tạo danh sách khung giờ trong ngày một lần duy nhất
+        time_pairs = []
+        current_dt = start_dt
+        while current_dt + timedelta(minutes=slot_minutes) <= end_dt:
+            slot_start = current_dt.time()
+            slot_end = (current_dt + timedelta(minutes=slot_minutes)).time()
+            slot_price = cls._pick_rule_price(pricing_rules, slot_start, slot_end, default_price)
+            time_pairs.append((slot_start, slot_end, slot_price))
+            current_dt += timedelta(minutes=slot_minutes)
+
+        if not time_pairs:
+            return 0
+
+        court_ids = [c.id for c in courts]
+        existing = set(
+            BookingSlot.objects.filter(court_id__in=court_ids, date=target_date)
+            .values_list('court_id', 'start_time', 'end_time')
+        )
+
+        to_create = []
+        for court in courts:
+            cid = court.id
+            for slot_start, slot_end, slot_price in time_pairs:
+                if (cid, slot_start, slot_end) not in existing:
+                    to_create.append(BookingSlot(
+                        court=court,
+                        date=target_date,
+                        start_time=slot_start,
+                        end_time=slot_end,
+                        price=slot_price,
+                    ))
+
+        if to_create:
+            BookingSlot.objects.bulk_create(to_create, ignore_conflicts=True)
+        return len(to_create)
 
 
 class BookingEngineService:

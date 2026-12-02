@@ -1421,7 +1421,7 @@ def owner_dashboard(request):
         addons_data = []
         for a in b.addons.select_related('service').all():
             addons_data.append({
-                'name': a.service_name or (a.service.name if a.service else 'Dịch vụ'),
+                'name': a.name or (a.service.name if a.service else 'Dịch vụ'),
                 'qty': a.quantity,
                 'subtotal_str': _fmt_vnd(a.subtotal),
             })

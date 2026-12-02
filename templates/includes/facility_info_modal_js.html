@@ -409,19 +409,54 @@ Script + Style cho MODAL bảng thông tin cụm sân kiểu Alobo.
                     Xem bảng giá đầy đủ
                 </a>`;
         } else if (tab === 'reviews') {
+            const reviews = data.reviews || [];
+            const reviewsHtml = reviews.length
+                ? `<div class="mt-3 space-y-2.5 max-h-64 overflow-y-auto pr-1">` + reviews.map(r => {
+                    const stars = '★'.repeat(Math.max(1, Math.min(5, r.rating || 5))) +
+                                  '☆'.repeat(Math.max(0, 5 - Math.max(1, Math.min(5, r.rating || 5))));
+                    const initial = fimEsc((r.reviewer_name || 'K').trim().charAt(0).toUpperCase());
+                    const replyBlock = r.owner_reply ? `
+                        <div class="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-100 text-[11px]">
+                            <div class="font-black text-emerald-700 flex items-center justify-between gap-2">
+                                <span><i class="fa-solid fa-reply mr-1"></i>Phản hồi của Chủ sân</span>
+                                ${r.owner_reply_at ? `<span class="text-[10px] font-semibold text-emerald-600/80">${fimEsc(r.owner_reply_at)}</span>` : ''}
+                            </div>
+                            <p class="text-slate-700 font-semibold mt-1 leading-relaxed">${fimEsc(r.owner_reply)}</p>
+                        </div>` : '';
+                    return `
+                        <div class="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-left">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0">${initial}</span>
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-black text-slate-900 truncate">${fimEsc(r.reviewer_name)}</div>
+                                        <div class="text-[10px] text-slate-400 font-semibold">${fimEsc(r.created_at)}</div>
+                                    </div>
+                                </div>
+                                <span class="text-amber-400 text-xs tracking-wider shrink-0">${stars}</span>
+                            </div>
+                            <p class="text-xs text-slate-700 font-medium mt-2 leading-relaxed">${fimEsc(r.comment)}</p>
+                            ${replyBlock}
+                        </div>`;
+                }).join('') + `</div>`
+                : `<div class="mt-3 p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-400 font-semibold">
+                       Chưa có nhận xét chi tiết nào từ khách chơi.
+                   </div>`;
+
             content.innerHTML = `
                 <div class="p-4 rounded-2xl bg-amber-50 border border-amber-100 text-center">
                     <div class="text-3xl font-black text-amber-500">${data.rating}<span class="text-base">/5</span></div>
                     <div class="text-amber-400 tracking-widest my-1.5">★★★★★</div>
                     <p class="text-xs font-bold text-slate-600">${data.reviews_count} lượt đánh giá từ khách đã chơi</p>
-                    <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                    <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">
                         Chỉ khách hàng có đơn đặt sân đã được xác nhận mới được đánh giá,
                         giúp đảm bảo tính minh bạch của dữ liệu.
                     </p>
                 </div>
+                ${reviewsHtml}
                 <a href="${data.facility_detail_url}"
-                    class="mt-3 block w-full py-2.5 rounded-xl bg-[#006d38] hover:bg-[#064e2a] text-white text-xs font-black uppercase tracking-wider transition">
-                    Xem tất cả đánh giá
+                    class="mt-3 block w-full py-2.5 rounded-xl bg-[#006d38] hover:bg-[#064e2a] text-white text-xs font-black uppercase tracking-wider transition text-center">
+                    Đặt lịch &amp; xem chi tiết cụm sân
                 </a>`;
         } else if (tab === 'terms') {
             content.innerHTML = `

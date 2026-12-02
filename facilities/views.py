@@ -159,6 +159,18 @@ def facility_info_api(request, facility_id):
     user_lat, user_lng = _get_user_coords(request)
     has_user_location = (user_lat is not None and user_lng is not None)
 
+    reviews_list = [
+        {
+            'reviewer_name': rev.reviewer_name or 'Khách chơi',
+            'rating': int(rev.rating or 5),
+            'comment': rev.comment or '',
+            'created_at': timezone.localtime(rev.created_at).strftime('%d/%m/%Y %H:%M') if rev.created_at else '',
+            'owner_reply': rev.owner_reply or '',
+            'owner_reply_at': timezone.localtime(rev.owner_reply_at).strftime('%d/%m/%Y %H:%M') if rev.owner_reply_at else '',
+        }
+        for rev in sorted(facility.reviews.all(), key=lambda r: r.created_at, reverse=True)[:20]
+    ]
+
     data = {
         'id': str(facility.id),
         'name': facility.name,
@@ -169,6 +181,7 @@ def facility_info_api(request, facility_id):
         'phone_contact': facility.phone_contact,
         'rating': facility.get_average_rating(),
         'reviews_count': facility.get_total_reviews(),
+        'reviews': reviews_list,
         'open_time': facility.open_time.strftime('%H:%M'),
         'close_time': facility.close_time.strftime('%H:%M'),
         'is_open_now': facility.is_open_at(timezone.localtime().time()),

@@ -228,28 +228,60 @@ def facility_list(request):
     - Sắp xếp theo: giá, khoảng cách, đánh giá, mặc định (liên quan)
     """
     try:
-        CleanExpiredLocksService.cleanup()
+        CleanExpiredLocksService.cleanup_throttled(30)
     except Exception:
         pass
 
-    categories = SportCategory.objects.all()
+    categories = list(SportCategory.objects.all())
     selected_category_slug = request.GET.get('category')
     search_query = request.GET.get('q', '').strip()
 
-    # Bộ lọc chống sân ma + chưa gia hạn: đã duyệt, tích xanh, KYC và gói còn hạn
-    base_qs = Facility.objects.published()
-
-    total_facilities_count = base_qs.count()
-    facilities = base_qs.prefetch_related(
-        'courts', 'courts__category', 'gallery_images', 'addon_services',
-        'pricing_rules', 'reviews',
+    # Bộ lọc chống sân ma + chưa gia hạn: nạp 1 lần duy nhất kèm prefetch đầy đủ (không N+1)
+    all_published = list(
+        Facility.objects.published().prefetch_related(
+            'courts', 'courts__category', 'gallery_images', 'addon_services',
+            'pricing_rules', 'reviews',
+        )
     )
+    total_facilities_count = len(all_published)
 
+    # Tính sẵn số cụm sân & số sân con theo từng bộ môn trong bộ nhớ (0 query phụ trong template)
+    cat_fac_counts = {}
+    cat_court_counts = {}
+    total_courts_count = 0
+    all_min_prices = []
+    for f in all_published:
+        seen_cats = set()
+        for c in f.courts.all():
+            if not c.is_active:
+                continue
+            total_courts_count += 1
+            cid = c.category_id
+            cat_court_counts[cid] = cat_court_counts.get(cid, 0) + 1
+            seen_cats.add(cid)
+        for cid in seen_cats:
+            cat_fac_counts[cid] = cat_fac_counts.get(cid, 0) + 1
+        p = f.get_min_price()
+        if p:
+            all_min_prices.append(p)
+
+    for cat in categories:
+        cat.facilities_count_cached = cat_fac_counts.get(cat.id, 0)
+        cat.courts_count_cached = cat_court_counts.get(cat.id, 0)
+
+    # Lọc theo môn & từ khóa trên danh sách đã nạp (0 query phụ)
+    facility_list = all_published
     if selected_category_slug:
-        facilities = facilities.filter(courts__category__slug=selected_category_slug).distinct()
-
+        facility_list = [
+            f for f in facility_list
+            if any(c.is_active and c.category.slug == selected_category_slug for c in f.courts.all())
+        ]
     if search_query:
-        facilities = facilities.filter(name__icontains=search_query) | facilities.filter(address__icontains=search_query)
+        q_low = search_query.lower()
+        facility_list = [
+            f for f in facility_list
+            if q_low in (f.name or '').lower() or q_low in (f.address or '').lower()
+        ]
 
     # ---------------- BỘ LỌC NÂNG CAO ----------------
     def _get_float(key, default=None):
@@ -272,8 +304,6 @@ def facility_list(request):
     user_lat, user_lng = _get_user_coords(request)
     has_user_location = (user_lat is not None and user_lng is not None)
 
-    # Lấy danh sách dạng list để áp dụng các bộ lọc tính toán (giá, khoảng cách, rating)
-    facility_list = list(facilities.distinct())
     for f in facility_list:
         f.user_distance_km = f.get_distance_km(user_lat, user_lng) if has_user_location else None
         f.user_distance_display = f.get_distance_display(user_lat, user_lng) if has_user_location else "Chưa bật vị trí"
@@ -306,19 +336,9 @@ def facility_list(request):
     elif sort_by == 'popular':
         facility_list.sort(key=lambda f: -f.get_total_reviews())
 
-    # Khoảng giá toàn hệ thống (1 query aggregate duy nhất thay vì vòng lặp N+1)
-    from django.db.models import Min as _Min, Max as _Max
-    price_agg = PricingRule.objects.filter(facility__in=base_qs).aggregate(
-        lo=_Min('price_per_hour'),
-        hi=_Max('price_per_hour'),
-    )
-    price_floor = (int(price_agg['lo']) // 10000) * 10000 if price_agg['lo'] else 0
-    price_ceiling = (int(price_agg['hi']) // 10000) * 10000 if price_agg['hi'] else 500000
-
-    # Tổng số sân thi đấu (đang hoạt động) trên toàn hệ thống - dùng cho hero banner
-    total_courts_count = (
-        Court.objects.filter(is_active=True, facility__in=base_qs).count()
-    )
+    # Khoảng giá toàn hệ thống tính trực tiếp từ danh sách đã nạp (0 query phụ)
+    price_floor = (min(all_min_prices) // 10000) * 10000 if all_min_prices else 0
+    price_ceiling = (max(all_min_prices) // 10000) * 10000 if all_min_prices else 500000
 
     context = {
         'facilities': facility_list,
@@ -357,7 +377,7 @@ def facility_map(request):
     - Nút định vị vị trí người dùng (Geolocation API) + tính khoảng cách.
     """
     try:
-        CleanExpiredLocksService.cleanup()
+        CleanExpiredLocksService.cleanup_throttled(30)
     except Exception:
         pass
 
@@ -500,7 +520,7 @@ def facility_detail(request, facility_id):
     - Cột (Columns) = Dải thời gian nằm ngang (Timeline: 06:00 -> 22:00)
     """
     try:
-        CleanExpiredLocksService.cleanup()
+        CleanExpiredLocksService.cleanup_throttled(30)
     except Exception:
         pass
 

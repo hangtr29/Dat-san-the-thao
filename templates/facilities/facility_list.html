@@ -100,8 +100,8 @@
             <span>{{ cat.name }}</span>
             <span
                 class="text-[10px] px-2 py-0.5 rounded-full {% if selected_category == cat.slug %} bg-emerald-800 text-white {% else %} bg-slate-100 text-slate-600 {% endif %}"
-                title="{{ cat.count_facilities }} cụm sân ({{ cat.count_courts }} sân thi đấu)">
-                {{ cat.count_facilities }}
+                title="{{ cat.facilities_count_cached }} cụm sân ({{ cat.courts_count_cached }} sân thi đấu)">
+                {{ cat.facilities_count_cached }}
             </span>
         </a>
         {% endfor %}
@@ -320,7 +320,7 @@
                             <i class="fa-solid fa-star text-[10px]"></i> {{ fac.get_average_rating }} ({{ fac.get_total_reviews }})
                         </span>
                         <span class="text-slate-400 font-semibold flex items-center gap-1" title="Số sân thi đấu">
-                            <i class="fa-solid fa-layer-group text-[10px]"></i> {{ fac.courts.count }} sân
+                            <i class="fa-solid fa-layer-group text-[10px]"></i> {{ fac.courts.all|length }} sân
                         </span>
                         {% if fac.is_open_now %}
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[9px] font-black">
@@ -336,18 +336,18 @@
                             {{ sport }}
                         </span>
                         {% endfor %}
-                        {% if fac.addon_services.exists %}
+                        {% if fac.addon_services.all %}
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] sm:text-[10px] font-black"
                             title="Có dịch vụ phụ riêng: thuê vợt, thức uống, đồ ăn">
                             <i class="fa-solid fa-concierge-bell text-[8px]"></i>
-                            {{ fac.addon_services.count }} dịch vụ
+                            {{ fac.addon_services.all|length }} dịch vụ
                         </span>
                         {% endif %}
-                        {% if fac.gallery_images.exists %}
+                        {% if fac.gallery_images.all %}
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9px] sm:text-[10px] font-black"
                             title="Số ảnh trong thư viện cụm sân">
                             <i class="fa-regular fa-image text-[8px]"></i>
-                            {{ fac.gallery_images.count }} ảnh
+                            {{ fac.gallery_images.all|length }} ảnh
                         </span>
                         {% endif %}
                     </div>

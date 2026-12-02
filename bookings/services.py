@@ -243,6 +243,21 @@ class BookingEngineService:
 
 class CleanExpiredLocksService:
     """Dọn dẹp các đơn PENDING_BILL quá hạn 10 phút để giải phóng slot"""
+    _last_cleanup_ts = 0.0
+
+    @classmethod
+    def cleanup_throttled(cls, interval_seconds: int = 30):
+        """
+        Gọi cleanup tối đa 1 lần mỗi `interval_seconds` trong cùng process cho các trang xem (GET),
+        tránh tốn 2 round-trip DB ở mọi lần tải trang chủ/bản đồ/chi tiết sân.
+        """
+        import time as _time
+        now_ts = _time.monotonic()
+        if (now_ts - cls._last_cleanup_ts) < interval_seconds:
+            return 0
+        cls._last_cleanup_ts = now_ts
+        return cls.cleanup()
+
     @classmethod
     def cleanup(cls):
         """

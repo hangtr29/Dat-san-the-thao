@@ -136,7 +136,7 @@
             {% endfor %}
         </ol>
     </div>
-    {% elif onboarding_complete %}
+    {% elif onboarding_steps and onboarding_complete and user.role != 'ADMIN' %}
     <!-- BANNER CHÚC MỪNG HOÀN THÀNH 4 BƯỚC ONBOARDING -->
     <div id="onboarding-success-banner"
          class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 p-5 sm:p-6 shadow-xl shadow-emerald-900/15 border border-emerald-400/30">
@@ -1324,7 +1324,7 @@
     });
     </script>
 
-    {% if onboarding_complete %}
+    {% if onboarding_steps and onboarding_complete and user.role != 'ADMIN' %}
     <script>
     (function () {
         const modal = document.getElementById('onboarding-celebration-modal');
